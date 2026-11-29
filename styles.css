@@ -858,18 +858,9 @@ button {
 .location-badge {
   display: flex;
   width: fit-content;
-  margin-bottom: 12px;
+  margin-bottom: 1pt;
   border: 0px;
   padding: 0px 0px 0px 0px;
-}
-.location-badge svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
 }
 .home {
   width: min(100%, var(--content-width));
