@@ -1,6 +1,6 @@
 /*
  * Folio × Metro — site styles (all pages).
- * Component rules extracted from folio_metro_ui_component_kit.html,
+ * Component rules extracted from docs/folio_metro_ui_component_kit.html,
  * trimmed to the components the site uses, plus page layout.
  */
 
@@ -737,6 +737,16 @@ button {
     animation: none !important;
     transform: none !important;
   }
+  /* Dashboard entrances only — the rows keep their instant :active press
+     feedback, which the global duration switch above already flattens. */
+  .fm-dashboard__panels > .fm-panel,
+  .fm-post,
+  .fm-social,
+  .fm-stats.is-entering,
+  .fm-contrib__chart.is-entering,
+  .fm-contrib__repos.is-entering {
+    animation: none !important;
+  }
   @media (hover: hover) and (pointer: fine) {
     .fm-tile:hover .fm-tile__value {
       transform: none;
@@ -894,24 +904,33 @@ a.fm-tile {
   gap: 16px;
 }
 /* The dashboard is mounted by JS after the page entrance, so its panels deal
-   themselves in rather than riding the page turnstile. */
+   themselves in rather than riding the page turnstile. Kit panel-reveal
+   treatment: the same Metro turnstile as the app cards, staggered 60ms. */
 .fm-dashboard__panels > .fm-panel {
-  animation: fm-dash-in 460ms var(--ease-out) backwards;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  animation: fm-metro-app-open 500ms var(--ease-out) backwards;
 }
 .fm-dashboard__panels > .fm-panel:nth-child(2) {
-  animation-delay: 70ms;
+  animation-delay: 60ms;
 }
 .fm-dashboard__panels > .fm-panel:nth-child(3) {
-  animation-delay: 140ms;
+  animation-delay: 120ms;
 }
 .fm-dashboard__panels > .fm-panel:nth-child(4) {
-  animation-delay: 210ms;
+  animation-delay: 180ms;
 }
 .fm-panel {
   min-width: 0;
   border: 1px solid var(--line);
   background: var(--surface);
   padding: 16px;
+  transition: border-color 180ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fm-panel:hover {
+    border-color: color-mix(in srgb, var(--line) 55%, var(--blue));
+  }
 }
 .fm-panel__head {
   display: flex;
@@ -1103,6 +1122,13 @@ a.fm-tile {
   width: 100%;
   height: 110px;
 }
+/* Data arrival and year switches: the refreshed regions settle in with the
+   same gentle rise as the blog rows, re-triggered from dashboard.js. */
+.fm-stats.is-entering,
+.fm-contrib__chart.is-entering,
+.fm-contrib__repos.is-entering {
+  animation: fm-dash-in 240ms var(--ease-out);
+}
 
 /* Writing */
 .fm-posts {
@@ -1118,6 +1144,16 @@ a.fm-tile {
   color: var(--text);
   text-decoration: none;
   transition: transform 120ms var(--ease-out);
+  animation: fm-dash-in 320ms var(--ease-out) backwards;
+}
+.fm-post:nth-child(2) {
+  animation-delay: 60ms;
+}
+.fm-post:nth-child(3) {
+  animation-delay: 120ms;
+}
+.fm-post:nth-child(4) {
+  animation-delay: 180ms;
 }
 .fm-post:first-child {
   padding-top: 0;
@@ -1160,6 +1196,13 @@ a.fm-tile {
   color: var(--text);
   text-decoration: none;
   transition: transform 120ms var(--ease-out);
+  animation: fm-dash-in 320ms var(--ease-out) backwards;
+}
+.fm-social:nth-child(2) {
+  animation-delay: 60ms;
+}
+.fm-social:nth-child(3) {
+  animation-delay: 120ms;
 }
 .fm-social:first-child {
   padding-top: 0;

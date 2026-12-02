@@ -108,6 +108,8 @@
   const starsEl = root.querySelector("[data-fm-stars]");
   const monthsEl = root.querySelector("[data-fm-months]");
   const cellsEl = root.querySelector("[data-fm-cells]");
+  const statsEl = root.querySelector(".fm-stats");
+  const chartEl = root.querySelector(".fm-contrib__chart");
   const reposEl = root.querySelector("[data-fm-repos]");
   const postsEl = root.querySelector("[data-fm-posts]");
   const socialsEl = root.querySelector("[data-fm-socials]");
@@ -118,6 +120,16 @@
     if (cls) node.className = cls;
     if (text != null) node.textContent = text;
     return node;
+  };
+
+  // Re-trigger the settle-in rise on regions whose content just changed
+  // (skeleton → data, year switch). Same reflow idiom as contact-form.js.
+  const settle = (...nodes) => {
+    for (const node of nodes) {
+      node.classList.remove("is-entering");
+      void node.offsetWidth;
+      node.classList.add("is-entering");
+    }
   };
 
   // ---- date helpers (local time) ----
@@ -189,6 +201,7 @@
     monthsEl.style.gridTemplateColumns = cols;
     totalEl.textContent = String(total);
     layoutMonthLabels();
+    settle(statsEl, chartEl);
   };
 
   const renderYear = (year) => {
@@ -261,6 +274,7 @@
     });
     const rest = ranked.length - top.length;
     if (rest > 0) reposEl.append(el("span", null, ` and ${rest} other repositor${rest === 1 ? "y" : "ies"}`));
+    settle(reposEl);
   };
 
   const renderStats = (repos) => {
@@ -344,6 +358,7 @@
       cellsEl.append(el("p", "fm-note", "Contribution graph unavailable — view it on GitHub."));
       totalEl.textContent = "—";
       yearSelect.replaceChildren();
+      settle(chartEl);
     } else {
       setupYears();
       renderYear(currentYear);
