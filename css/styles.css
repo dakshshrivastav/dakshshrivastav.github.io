@@ -74,7 +74,7 @@
   --black-700: #1a1a1a;
   --black-900: #000000;
 
-  --bg: light-dark(var(--silver-100), var(--black-700));
+  --bg: light-dark(#f1f2f4, #13141a);
   --surface: light-dark(#fff, #222);
   --tile: light-dark(#efefef, #2b2b2b);
   --line: light-dark(var(--silver-300), #3a3a3a);
@@ -83,6 +83,20 @@
   --blue: light-dark(var(--blueberry-700), var(--blueberry-300));
   --green: light-dark(var(--lime-900), var(--lime-300));
   --on-accent: light-dark(#fff, var(--black-700));
+
+  /* Night-drive glow hues. Each page picks its own scheme from these; the
+     alpha differs by theme so the light UI stays quiet and the dark UI glows.
+     Softness is baked into the radial gradient — no animated blur. */
+  --night-amber: 255 176 59;
+  --night-red: 255 86 48;
+  --night-blue: 64 120 255;
+  --night-teal: 45 212 191;
+  --night-green: 74 222 128;
+  --night-cyan: 56 189 248;
+  --night-purple: 167 139 250;
+  --night-indigo: 129 140 248;
+  --night-magenta: 244 114 182;
+  --acrylic-veil: light-dark(rgb(241 242 244 / 0.55), rgb(19 20 26 / 0.5));
 
   --font-sans:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
@@ -167,6 +181,146 @@ button {
 ::selection {
   color: var(--on-accent);
   background: var(--blue);
+}
+
+/* 2b. Ambient background -------------------------------------------------- */
+/* A fixed decorative layer behind all content: the darker base (body --bg),
+   three slow night-drive glow orbs, and a static acrylic veil on top. The
+   perpetual drift animates only transform/opacity (compositor-only); the glow
+   softness and grain are painted once. Per-page palettes morph the orb hues on
+   navigation via registered color properties — a short, occasional repaint,
+   never a per-frame blur. No shaders, no live backdrop-filter; the drift is
+   pure CSS — ambient.js only ramps its speed on entrance, then hands back. */
+
+/* Registered so the orb hues interpolate smoothly when the page palette
+   changes (transitions.js retargets data-ambient on the way out). */
+@property --orb-a {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(64 120 255 / 0.58);
+}
+@property --orb-b {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(255 86 48 / 0.5);
+}
+@property --orb-c {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(255 176 59 / 0.3);
+}
+
+/* Each page is its own colour scheme, not a rotation of one palette. Alpha
+   differs by theme so the light UI stays quiet and the dark UI glows. */
+/* Home — the night drive: deep blue sky, red-orange taillights, sparse amber. */
+:root {
+  --orb-a: light-dark(rgb(var(--night-blue) / 0.26), rgb(var(--night-blue) / 0.58));
+  --orb-b: light-dark(rgb(var(--night-red) / 0.24), rgb(var(--night-red) / 0.5));
+  --orb-c: light-dark(rgb(var(--night-amber) / 0.14), rgb(var(--night-amber) / 0.3));
+}
+/* Writing — calm cool indigo/blue with a faint warm lamp. */
+[data-ambient="writing"] {
+  --orb-a: light-dark(rgb(var(--night-indigo) / 0.24), rgb(var(--night-indigo) / 0.5));
+  --orb-b: light-dark(rgb(var(--night-blue) / 0.22), rgb(var(--night-blue) / 0.46));
+  --orb-c: light-dark(rgb(var(--night-amber) / 0.14), rgb(var(--night-amber) / 0.28));
+}
+/* Design — taillight red-orange dominant, amber pulled back, cool accent. */
+[data-ambient="design"] {
+  --orb-a: light-dark(rgb(var(--night-red) / 0.28), rgb(var(--night-red) / 0.62));
+  --orb-b: light-dark(rgb(var(--night-amber) / 0.16), rgb(var(--night-amber) / 0.32));
+  --orb-c: light-dark(rgb(var(--night-blue) / 0.2), rgb(var(--night-blue) / 0.42));
+}
+/* Software — greenish teal: teal / green / cyan. */
+[data-ambient="software"] {
+  --orb-a: light-dark(rgb(var(--night-teal) / 0.26), rgb(var(--night-teal) / 0.55));
+  --orb-b: light-dark(rgb(var(--night-green) / 0.22), rgb(var(--night-green) / 0.48));
+  --orb-c: light-dark(rgb(var(--night-cyan) / 0.2), rgb(var(--night-cyan) / 0.42));
+}
+/* Hardware — purple-ish blue: violet / indigo / magenta. */
+[data-ambient="hardware"] {
+  --orb-a: light-dark(rgb(var(--night-purple) / 0.26), rgb(var(--night-purple) / 0.55));
+  --orb-b: light-dark(rgb(var(--night-indigo) / 0.24), rgb(var(--night-indigo) / 0.5));
+  --orb-c: light-dark(rgb(var(--night-magenta) / 0.18), rgb(var(--night-magenta) / 0.4));
+}
+
+.fm-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 420ms var(--ease-out);
+}
+/* Gentle "lights up" settle on arrival, synced with the page deal-in. */
+@starting-style {
+  .fm-ambient {
+    opacity: 0.8;
+  }
+}
+.fm-ambient__orb {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  transition:
+    --orb-a 280ms var(--ease-in-out),
+    --orb-b 280ms var(--ease-in-out),
+    --orb-c 280ms var(--ease-in-out);
+}
+.fm-ambient__orb--a {
+  top: -14vmax;
+  left: -10vmax;
+  width: 62vmax;
+  height: 62vmax;
+  background: radial-gradient(circle at 50% 50%, var(--orb-a) 0%, transparent 70%);
+  animation: fm-ambient-a 30s var(--ease-in-out) -6s infinite;
+}
+.fm-ambient__orb--b {
+  right: -12vmax;
+  bottom: -16vmax;
+  width: 56vmax;
+  height: 56vmax;
+  background: radial-gradient(circle at 50% 50%, var(--orb-b) 0%, transparent 70%);
+  animation: fm-ambient-b 36s var(--ease-in-out) -14s infinite;
+}
+.fm-ambient__orb--c {
+  top: 16vmax;
+  right: 4vmax;
+  width: 44vmax;
+  height: 44vmax;
+  background: radial-gradient(circle at 50% 50%, var(--orb-c) 0%, transparent 70%);
+  animation: fm-ambient-c 44s var(--ease-in-out) -22s infinite;
+}
+/* Acrylic veil: a translucent tint that frosts the orbs plus a fine static
+   grain. It never animates, so it costs one paint rather than one per frame
+   (a live backdrop-filter over moving orbs would re-blur the screen every
+   frame — the expensive part this deliberately avoids). */
+.fm-ambient__acrylic {
+  position: absolute;
+  inset: 0;
+  background-color: var(--acrylic-veil);
+}
+.fm-ambient__acrylic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  opacity: 0.05;
+}
+@keyframes fm-ambient-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.9; }
+  33% { transform: translate3d(6vw, 5vh, 0) scale(1.08); opacity: 1; }
+  66% { transform: translate3d(-3vw, 8vh, 0) scale(0.96); opacity: 0.85; }
+}
+@keyframes fm-ambient-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
+  40% { transform: translate3d(-7vw, -6vh, 0) scale(1.1); opacity: 1; }
+  70% { transform: translate3d(4vw, -3vh, 0) scale(0.95); opacity: 0.8; }
+}
+@keyframes fm-ambient-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.7; }
+  50% { transform: translate3d(-5vw, 7vh, 0) scale(1.12); opacity: 0.95; }
 }
 
 /* 3. Typography ---------------------------------------------------------- */
@@ -758,6 +912,10 @@ button {
   }
   .fm-dashboard__panels > .fm-panel {
     transition-delay: 0ms !important;
+  }
+  /* Ambient orbs hold still as static glows; the veil never moved anyway. */
+  .fm-ambient__orb {
+    animation: none !important;
   }
   @media (hover: hover) and (pointer: fine) {
     .fm-tile:hover .fm-tile__value {

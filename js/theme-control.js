@@ -28,7 +28,7 @@
     const radio = host.querySelector(`#fm-theme-${theme}`);
     if (radio) radio.checked = true;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" || (theme === "system" && prefersDark.matches) ? "#1a1a1a" : "#fafafa";
+    if (meta) meta.content = theme === "dark" || (theme === "system" && prefersDark.matches) ? "#13141a" : "#f1f2f4";
     try { localStorage.setItem("fm-theme", theme); } catch { /* Storage may be unavailable. */ }
   };
 

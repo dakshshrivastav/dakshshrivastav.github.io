@@ -5,6 +5,16 @@
   const page = document.querySelector(".home");
   if (!page) return;
 
+  const root = document.documentElement;
+  const ownAmbient = root.dataset.ambient || "home";
+  // Map a destination pathname to its night-drive palette so the background
+  // morphs toward the next page's colours during the turnstile exit.
+  const ambientFor = (pathname) => {
+    if (/(^|\/)blog(\/|\.html|$)/.test(pathname)) return "writing";
+    const name = (pathname.split("/").pop() || "").replace(/\.html$/, "");
+    return { design: "design", software: "software", hardware: "hardware" }[name] || "home";
+  };
+
   let leaving = false;
 
   const leave = (href) => {
@@ -15,6 +25,12 @@
     }
     leaving = true;
     page.classList.add("is-leaving");
+    // Retarget the ambient palette to the destination. The registered orb
+    // colours transition over the same 280ms as the turnstile, landing on the
+    // next page's palette so the colour change reads as one continuous move.
+    try {
+      root.dataset.ambient = ambientFor(new URL(href, window.location.href).pathname);
+    } catch { /* keep the current palette if the URL is unexpected */ }
 
     let done = false;
     const finish = () => {
@@ -52,6 +68,7 @@
   // Clear the exit state and replay the entrance when restored from the bfcache.
   window.addEventListener("pageshow", (event) => {
     page.classList.remove("is-leaving");
+    root.dataset.ambient = ownAmbient;
     leaving = false;
     if (event.persisted && !reduceMotion.matches) {
       page.style.animation = "none";
