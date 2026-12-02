@@ -81,9 +81,6 @@
   --text: light-dark(var(--black-700), var(--silver-100));
   --muted: light-dark(var(--black-100), var(--silver-500));
   --blue: light-dark(var(--blueberry-700), var(--blueberry-300));
-  --blue-soft: light-dark(#e8f3ff, #172b3d);
-  --red: light-dark(var(--strawberry-500), var(--strawberry-300));
-  --amber: light-dark(var(--banana-900), var(--banana-300));
   --green: light-dark(var(--lime-900), var(--lime-300));
   --on-accent: light-dark(#fff, var(--black-700));
 
@@ -100,9 +97,7 @@
   --text-lg: 1.125rem;
   --text-xl: 1.5rem;
   --disabled-opacity: 0.4;
-  --control-sm: 32px;
   --control-md: 40px;
-  --control-lg: 48px;
 }
 
 :root[data-theme="light"],
@@ -171,11 +166,6 @@ button {
 }
 
 /* 3. Typography ---------------------------------------------------------- */
-.fm-kicker {
-  color: var(--muted);
-  font: 500 0.75rem/1.4 var(--font-sans);
-  letter-spacing: 0.01em;
-}
 .fm-muted {
   color: var(--muted);
 }
@@ -203,9 +193,6 @@ button {
   font-size: var(--text-sm);
   line-height: 1.4;
 }
-.fm-lead {
-  font-weight: 600;
-}
 
 /* 4. Layout helpers ------------------------------------------------------ */
 .fm-row {
@@ -213,13 +200,6 @@ button {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-.fm-row--spread {
-  justify-content: space-between;
-}
-.fm-stack {
-  display: grid;
-  gap: 12px;
 }
 .fm-section {
   border-top: 1px solid var(--line);
@@ -257,7 +237,7 @@ button {
   position: relative;
   overflow: hidden;
   transition:
-    transform 110ms var(--ease-in-out),
+    transform 110ms var(--ease-out),
     background-color 150ms var(--ease-out),
     border-color 150ms var(--ease-out),
     color 150ms var(--ease-out),
@@ -285,29 +265,6 @@ button {
 .fm-btn--primary:active {
   filter: brightness(0.94);
 }
-.fm-btn--quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--blue);
-}
-@media (hover: hover) and (pointer: fine) {
-  .fm-btn--quiet:hover {
-    border-color: var(--line);
-    background: var(--tile);
-  }
-}
-.fm-btn--quiet:active {
-  background: var(--tile);
-}
-.fm-btn--small {
-  min-height: var(--control-sm);
-  padding-inline: 12px;
-}
-.fm-btn--large {
-  min-height: var(--control-lg);
-  padding-inline: 24px;
-  font-size: var(--text-md);
-}
 .fm-btn:disabled,
 .fm-btn[aria-disabled="true"],
 .fm-icon-btn:disabled {
@@ -315,10 +272,6 @@ button {
   cursor: not-allowed;
   transform: none;
   filter: none;
-}
-.fm-btn[aria-busy="true"]:disabled {
-  opacity: 1;
-  cursor: progress;
 }
 @media (hover: hover) and (pointer: fine) {
   .fm-btn:disabled:hover,
@@ -343,7 +296,7 @@ button {
   background: var(--surface);
   color: var(--text);
   transition:
-    transform 110ms var(--ease-in-out),
+    transform 110ms var(--ease-out),
     border-color 150ms var(--ease-out),
     background-color 150ms var(--ease-out);
 }
@@ -366,20 +319,10 @@ button {
   stroke-linecap: square;
   stroke-linejoin: miter;
 }
-.fm-btn--loading::before {
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  content: "";
-  animation: fm-spin 0.7s linear infinite;
-}
-
 /* 6. Tiles --------------------------------------------------------------- */
 .fm-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 8px;
 }
 .fm-tile {
@@ -396,13 +339,13 @@ button {
   transform: none;
   backface-visibility: hidden;
   transition:
+    transform 110ms var(--ease-out),
     background-color 180ms var(--ease-out),
     color 180ms var(--ease-out),
     filter 180ms var(--ease-out);
 }
-.fm-tile--featured {
-  background: var(--blue);
-  color: var(--on-accent);
+.fm-tile:active {
+  transform: scale(0.98);
 }
 .fm-tile__label {
   display: block;
@@ -410,9 +353,6 @@ button {
   font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1.4;
-}
-.fm-tile--featured .fm-tile__label {
-  color: color-mix(in srgb, var(--on-accent) 82%, transparent);
 }
 .fm-tile__value {
   display: block;
@@ -428,11 +368,8 @@ button {
   transition: transform 180ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .fm-tile:not(.fm-tile--featured):hover {
+  .fm-tile:hover {
     background: color-mix(in srgb, var(--tile) 82%, var(--blue));
-  }
-  .fm-tile--featured:hover {
-    filter: brightness(1.06);
   }
   .fm-tile:hover .fm-tile__value {
     transform: translateY(-4px);
@@ -449,16 +386,12 @@ button {
   color: var(--text);
   font-size: var(--text-sm);
 }
-.fm-help {
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
 .fm-input,
 .fm-textarea {
   width: 100%;
   min-height: var(--control-md);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: 8px 12px;
   background: var(--surface);
   color: var(--text);
@@ -484,12 +417,6 @@ button {
   color: var(--muted);
   opacity: 1;
 }
-.fm-input[aria-invalid="true"] {
-  border-color: var(--red);
-}
-.fm-input[aria-invalid="true"]:focus {
-  outline-color: var(--red);
-}
 .fm-input {
   height: var(--control-md);
   padding-block: 0;
@@ -511,9 +438,8 @@ button {
 .fm-select {
   width: 100%;
   height: var(--control-md);
-  min-height: var(--control-md);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: 0 40px 0 12px;
   background: var(--surface);
   color: var(--text);
@@ -595,12 +521,10 @@ button {
   background: var(--tile);
   color: var(--text);
   transform-origin: left center;
-  transform-style: preserve-3d;
   backface-visibility: hidden;
-  perspective: 1100px;
 }
 .fm-app-form[hidden] {
-  display: none !important;
+  display: none;
 }
 .fm-app-form.is-opening {
   animation: fm-metro-app-open 520ms var(--ease-out) backwards;
@@ -653,12 +577,6 @@ button {
 }
 .fm-app-form__status[data-state="sending"] {
   border-left-color: var(--blue);
-}
-.fm-app-form__status[data-state="error"] {
-  border-left-color: var(--red);
-}
-.fm-app-form__status[data-state="success"] {
-  border-left-color: var(--green);
 }
 .fm-app-form.is-opening .fm-app-form__head,
 .fm-app-form.is-opening .fm-app-form__fields,
@@ -743,50 +661,31 @@ button {
 .fm-skip-link:focus {
   transform: translateY(0);
 }
-.fm-sr-only {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
+/* The skip-link target is focused programmatically rather than tabbed to,
+   so the landmark itself doesn't need a focus ring. */
+[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 /* 10. Motion ------------------------------------------------------------- */
-@keyframes fm-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes fm-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes fm-metro-turnstile {
+@keyframes fm-page-in {
   0% {
     opacity: 0;
-    transform: perspective(1000px) translateX(30px) rotateY(-12deg);
+    transform: perspective(1200px) translateX(28px) rotateY(-14deg);
   }
   100% {
     opacity: 1;
-    transform: perspective(1000px) translateX(0) rotateY(0);
+    transform: perspective(1200px) translateX(0) rotateY(0);
   }
 }
-@keyframes fm-metro-tile-enter {
+@keyframes fm-page-out {
   0% {
-    opacity: 0;
-    transform: translateY(28px) rotateX(5deg);
+    opacity: 1;
+    transform: perspective(1200px) translateX(0) rotateY(0);
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) rotateX(0);
+    opacity: 0;
+    transform: perspective(1200px) translateX(-24px) rotateY(12deg);
   }
 }
 @keyframes fm-metro-app-open {
@@ -822,22 +721,16 @@ button {
     transform: translateX(0);
   }
 }
-.hero {
+/* Whole-page Metro turnstile: the content swings in on arrival and swings
+   out before an internal navigation (driven by contact.js). */
+.home {
   transform-origin: left center;
   backface-visibility: hidden;
-  animation: fm-metro-turnstile 520ms var(--ease-out) backwards;
+  animation: fm-page-in 420ms var(--ease-out) backwards;
 }
-.fm-tiles .fm-tile {
-  animation: fm-metro-tile-enter 440ms var(--ease-out) backwards;
-}
-.fm-tiles .fm-tile:nth-child(2) {
-  animation-delay: 65ms;
-}
-.fm-tiles .fm-tile:nth-child(3) {
-  animation-delay: 130ms;
-}
-.fm-tiles .fm-tile:nth-child(4) {
-  animation-delay: 195ms;
+.home.is-leaving {
+  animation: fm-page-out 280ms var(--ease-in-out) both;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -850,8 +743,7 @@ button {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .hero,
-  .fm-tiles .fm-tile,
+  .home,
   .fm-app-form.is-opening,
   .fm-app-form.is-closing,
   .fm-app-form.is-opening .fm-app-form__head,
@@ -870,9 +762,6 @@ button {
 
 /* 11. Responsive --------------------------------------------------------- */
 @media (max-width: 900px) {
-  .fm-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .fm-tile__value {
     font-size: clamp(1.5rem, 4vw, 2rem);
   }
@@ -941,8 +830,29 @@ a.fm-tile {
   color: inherit;
   text-decoration: none;
 }
-.projects-tiles {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.fm-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: color 150ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fm-back:hover {
+    color: var(--text);
+  }
+}
+.fm-section p a {
+  color: var(--blue);
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fm-section p a:hover {
+    text-decoration: underline;
+  }
 }
 .home-footer {
   display: flex;
@@ -961,7 +871,7 @@ a.fm-tile {
   font-size: 0.6875rem;
 }
 @media (max-width: 640px) {
-  .projects-tiles {
+  .fm-tiles {
     grid-template-columns: minmax(0, 1fr);
   }
   .home {
