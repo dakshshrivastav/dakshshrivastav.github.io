@@ -58,6 +58,28 @@
             <span class="fm-label">How should I reach you? <span class="fm-muted">(optional)</span></span>
             <input class="fm-input" id="contact-method" name="contact" type="text" placeholder="Email, Discord, …" maxlength="200">
           </label>
+          <label class="fm-field">
+            <span class="fm-label">Where are you from? <span class="fm-muted">(optional)</span></span>
+            <input class="fm-input" id="contact-location" name="location" type="text" placeholder="City, country" maxlength="120">
+          </label>
+          <label class="fm-field">
+            <span class="fm-label">What do you do? <span class="fm-muted">(optional)</span></span>
+            <input class="fm-input" id="contact-role" name="role" type="text" placeholder="Student, engineer, designer…" maxlength="120">
+          </label>
+          <label class="fm-field fm-app-form__wide">
+            <span class="fm-label">What’s this about?</span>
+            <span class="fm-select-wrap">
+              <select class="fm-select" id="contact-reason" name="reason" required>
+                <option value="" selected disabled>Choose a reason</option>
+                <option>Hiring or working together</option>
+                <option>Project or collaboration</option>
+                <option>Question</option>
+                <option>Feedback</option>
+                <option>Just saying hi</option>
+                <option>Other</option>
+              </select>
+            </span>
+          </label>
           <label class="fm-field fm-app-form__wide">
             <span class="fm-label">Message</span>
             <textarea class="fm-textarea" id="contact-message" name="message" placeholder="Message" required maxlength="1500" rows="4"></textarea>
