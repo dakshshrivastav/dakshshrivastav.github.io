@@ -90,6 +90,11 @@
   --ease-out: cubic-bezier(0.1, 0.9, 0.2, 1);
   --ease-in-out: cubic-bezier(0.2, 0, 0, 1);
   --content-width: 680px;
+  /* Right-hand app area, shared by the dashboard stack and the app cards so
+     both states speak one column language. */
+  --area-inset-y: clamp(24px, 5vh, 56px);
+  --area-inset-x: clamp(24px, 5vw, 72px);
+  --area-column: 640px;
   --radius: 0px;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -747,6 +752,13 @@ button {
   .fm-contrib__repos.is-entering {
     animation: none !important;
   }
+  /* Keep the dim (it explains the layering), drop the sink and the wave. */
+  [data-fm-card-obscure].is-receded .fm-dashboard__panels > .fm-panel {
+    transform: none;
+  }
+  .fm-dashboard__panels > .fm-panel {
+    transition-delay: 0ms !important;
+  }
   @media (hover: hover) and (pointer: fine) {
     .fm-tile:hover .fm-tile__value {
       transform: none;
@@ -857,15 +869,19 @@ a.fm-tile {
 @media (min-width: 1100px) {
   .fm-app-form {
     position: fixed;
-    top: clamp(24px, 5vh, 56px);
-    bottom: clamp(24px, 5vh, 56px);
+    top: var(--area-inset-y);
+    bottom: var(--area-inset-y);
     left: calc(var(--content-width) + 40px);
-    right: clamp(24px, 5vw, 72px);
+    right: var(--area-inset-x);
     z-index: 40;
+    /* Same column and safe centering as the dashboard stack: content-height
+       capped at the area; auto margins center it when it fits and collapse
+       to 0 when it doesn't, letting the inner rows stretch/scroll instead. */
     width: auto;
-    height: auto;
-    max-height: none;
-    margin: 0;
+    max-width: var(--area-column);
+    height: fit-content;
+    max-height: calc(100% - 2 * var(--area-inset-y));
+    margin: auto 0 auto auto;
     overflow: auto;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
   }
@@ -903,22 +919,43 @@ a.fm-tile {
   display: grid;
   gap: 16px;
 }
+/* Depth: while an app card covers the area, the panels sink back along the
+   same perspective the cards swing in on and dim toward the background,
+   top to bottom in a short wave. The transform lives on the panels, never on
+   the host: the host contains the fixed dashboard, and a transformed host
+   would become its containing block and collapse it. */
+.fm-dashboard__panels > .fm-panel {
+  transform-origin: center;
+  /* Floaty, not snappy: the ease-in-out token's soft start and long tail read
+     as a glide; the front-loaded ease-out token read as a flick. */
+  transition:
+    opacity 420ms var(--ease-in-out),
+    transform 420ms var(--ease-in-out);
+}
+[data-fm-card-obscure].is-receded .fm-dashboard__panels > .fm-panel {
+  opacity: var(--disabled-opacity);
+  transform: perspective(1100px) translateZ(-70px);
+}
 /* The dashboard is mounted by JS after the page entrance, so its panels deal
    themselves in rather than riding the page turnstile. Kit panel-reveal
    treatment: the same Metro turnstile as the app cards, staggered 60ms. */
 .fm-dashboard__panels > .fm-panel {
-  transform-origin: left center;
   backface-visibility: hidden;
   animation: fm-metro-app-open 500ms var(--ease-out) backwards;
 }
 .fm-dashboard__panels > .fm-panel:nth-child(2) {
   animation-delay: 60ms;
+  /* The depth wave runs both ways: same shrinking gaps when the stack sinks
+     under an opening card and when it rises back as the card leaves. */
+  transition-delay: 60ms;
 }
 .fm-dashboard__panels > .fm-panel:nth-child(3) {
   animation-delay: 120ms;
+  transition-delay: 110ms;
 }
 .fm-dashboard__panels > .fm-panel:nth-child(4) {
   animation-delay: 180ms;
+  transition-delay: 150ms;
 }
 .fm-panel {
   min-width: 0;
@@ -1306,10 +1343,10 @@ a.fm-tile {
 @media (min-width: 1100px) {
   .fm-dashboard {
     position: fixed;
-    top: clamp(24px, 5vh, 56px);
-    bottom: clamp(24px, 5vh, 56px);
+    top: var(--area-inset-y);
+    bottom: var(--area-inset-y);
     left: calc(var(--content-width) + 40px);
-    right: clamp(24px, 5vw, 72px);
+    right: var(--area-inset-x);
     z-index: 30;
     margin: 0;
     border-top: 0;
@@ -1322,7 +1359,7 @@ a.fm-tile {
     flex-direction: column;
   }
   .fm-dashboard__panels {
-    max-width: 640px;
+    max-width: var(--area-column);
     /* Auto top/bottom margins center the stack against the centered left
        column when it fits, and collapse to 0 when it overflows so a tall
        stack still scrolls from the top (safe centering). */

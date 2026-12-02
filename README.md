@@ -3,6 +3,9 @@
 Static site, no build step. Serve the folder with any static server, e.g.
 `python3 -m http.server 8000`, then open http://localhost:8000.
 
+Before building or changing UI, read `docs/animations.md` (learned motion and
+layout rules); `docs/` also holds the design reference kit.
+
 ## Layout
 
 ```
