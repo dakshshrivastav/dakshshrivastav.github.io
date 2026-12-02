@@ -858,9 +858,16 @@ button {
 .location-badge {
   display: flex;
   width: fit-content;
-  margin-bottom: 1pt;
-  border: 0px;
-  padding: 0px 0px 0px 0px;
+  min-height: 0;
+  margin-bottom: 10px;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  font-family: "Roboto Condensed", var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  line-height: 1.2;
 }
 .home {
   width: min(100%, var(--content-width));
