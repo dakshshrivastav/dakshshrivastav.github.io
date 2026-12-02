@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fafafa">
   <meta name="color-scheme" content="light dark">
+  <script src="theme-init.js"></script>
   <title>Design portfolio — Daksh Shrivastav</title>
   <meta name="description" content="Design work by Daksh Shrivastav.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,19 +27,18 @@
 
     <section class="fm-section">
       <p class="fm-body-lg">Nothing here yet — this portfolio is coming soon.</p>
-      <p class="fm-caption">Check back later, or <a href="index.html#contact-heading">send a message</a> from the home page.</p>
+      <p class="fm-caption">Check back later, or <a href="#contact-form" data-fm-contact-link>send a message</a>.</p>
+      <div data-fm-contact-host></div>
     </section>
 
     <footer class="home-footer">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
-      <div class="theme-control theme-control--quiet" role="radiogroup" aria-label="Colour theme">
-        <label><input type="radio" name="fm-theme" id="fm-theme-system" checked><span>System</span></label>
-        <label><input type="radio" name="fm-theme" id="fm-theme-light"><span>Light</span></label>
-        <label><input type="radio" name="fm-theme" id="fm-theme-dark"><span>Dark</span></label>
-      </div>
+      <div data-fm-theme-host></div>
     </footer>
   </main>
 
-  <script src="contact.js" defer></script>
+  <script src="theme-control.js" defer></script>
+  <script src="contact-form.js" defer></script>
+  <script src="transitions.js" defer></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /*
- * Folio × Metro — home page.
+ * Folio × Metro — site styles (all pages).
  * Component rules extracted from folio_metro_ui_component_kit.html,
- * trimmed to the components this page uses, plus a small page layout.
+ * trimmed to the components the site uses, plus page layout.
  */
 
 /* 1. Tokens -------------------------------------------------------------- */
@@ -100,16 +100,15 @@
   --control-md: 40px;
 }
 
-:root[data-theme="light"],
-:root:has(#fm-theme-light:checked) {
+/* data-theme is resolved before first paint by theme-init.js and kept in
+   sync with the switcher radios by theme-control.js. */
+:root[data-theme="light"] {
   color-scheme: light;
 }
-:root[data-theme="dark"],
-:root:has(#fm-theme-dark:checked) {
+:root[data-theme="dark"] {
   color-scheme: dark;
 }
-:root[data-theme="system"],
-:root:has(#fm-theme-system:checked) {
+:root[data-theme="system"] {
   color-scheme: light dark;
 }
 
@@ -214,11 +213,6 @@ button {
   gap: 8px 24px;
   margin-bottom: 24px;
 }
-.fm-section__head p {
-  max-width: 620px;
-  margin: 0;
-}
-
 /* 5. Buttons and icon controls ------------------------------------------- */
 .fm-btn {
   display: inline-flex;
@@ -334,9 +328,7 @@ button {
   gap: 16px;
   padding: 16px;
   background: var(--tile);
-  font-family: var(--font-sans);
   position: relative;
-  transform: none;
   backface-visibility: hidden;
   transition:
     transform 110ms var(--ease-out),
@@ -508,10 +500,6 @@ button {
 .fm-app-launch__copy p {
   margin: 0;
 }
-.fm-app-launch .fm-btn svg {
-  width: 16px;
-  height: 16px;
-}
 .fm-app-form {
   display: grid;
   gap: 24px;
@@ -618,7 +606,7 @@ button {
 .theme-control label {
   position: relative;
   display: inline-flex;
-  min-height: 30px;
+  min-height: 26px;
   align-items: center;
   cursor: pointer;
 }
@@ -630,11 +618,11 @@ button {
 }
 .theme-control span {
   display: inline-flex;
-  min-height: 30px;
+  min-height: 26px;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 8px;
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: 0.6875rem;
 }
 .theme-control input:checked + span {
   background: var(--text);
@@ -721,13 +709,9 @@ button {
     transform: translateX(0);
   }
 }
-/* Whole-page Metro turnstile: the content swings in on arrival and swings
-   out before an internal navigation (driven by contact.js). */
-.home {
-  transform-origin: left center;
-  backface-visibility: hidden;
-  animation: fm-page-in 420ms var(--ease-out) backwards;
-}
+/* Whole-page Metro turnstile: the entrance lives on .home (page layout
+   below); the exit swings out before an internal navigation, driven by
+   transitions.js. */
 .home.is-leaving {
   animation: fm-page-out 280ms var(--ease-in-out) both;
   pointer-events: none;
@@ -760,61 +744,18 @@ button {
   }
 }
 
-/* 11. Responsive --------------------------------------------------------- */
-@media (max-width: 900px) {
-  .fm-tile__value {
-    font-size: clamp(1.5rem, 4vw, 2rem);
-  }
-}
-@media (max-width: 640px) {
-  .fm-tile {
-    min-height: 112px;
-  }
-  .fm-tile__value {
-    font-size: clamp(1.5rem, 7vw, 2rem);
-  }
-  .fm-section {
-    margin-top: 40px;
-  }
-  .fm-app-form {
-    padding: 16px;
-    gap: 16px;
-  }
-  .fm-app-form__fields {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .fm-app-form__wide {
-    grid-column: auto;
-  }
-}
-
-/* 12. Page layout -------------------------------------------------------- */
-.fm-badge {
-  display: inline-flex;
-  min-height: 24px;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid currentColor;
-  padding: 1px 8px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: 1.2;
-  white-space: nowrap;
-}
+/* 11. Page layout -------------------------------------------------------- */
 .location-badge {
   display: flex;
   width: fit-content;
-  min-height: 0;
+  align-items: center;
   margin-bottom: 10px;
-  border: 0;
-  padding: 0;
   color: var(--muted);
   font-family: "Roboto Condensed", var(--font-sans);
   font-size: 0.8125rem;
-  font-weight: 400;
   letter-spacing: 0.015em;
   line-height: 1.2;
+  white-space: nowrap;
 }
 .home {
   width: min(100%, var(--content-width));
@@ -825,6 +766,9 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  animation: fm-page-in 420ms var(--ease-out) backwards;
 }
 a.fm-tile {
   color: inherit;
@@ -862,20 +806,39 @@ a.fm-tile {
   gap: 12px 16px;
   margin-top: 40px;
 }
-.theme-control--quiet label {
-  min-height: 26px;
-}
-.theme-control--quiet span {
-  min-height: 26px;
-  padding: 0 8px;
-  font-size: 0.6875rem;
+
+/* 12. Responsive --------------------------------------------------------- */
+@media (max-width: 900px) {
+  .fm-tile__value {
+    font-size: clamp(1.5rem, 4vw, 2rem);
+  }
 }
 @media (max-width: 640px) {
+  .home {
+    padding-top: 32px;
+  }
   .fm-tiles {
     grid-template-columns: minmax(0, 1fr);
   }
-  .home {
-    padding-top: 32px;
+  .fm-tile {
+    min-height: 112px;
+  }
+  .fm-tile__value {
+    font-size: clamp(1.5rem, 7vw, 2rem);
+  }
+  .fm-section {
+    margin-top: 40px;
+  }
+  .fm-app-form {
+    padding: 16px;
+    gap: 16px;
+  }
+  .fm-app-form__fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .fm-app-form__wide {
+    grid-column: auto;
   }
 }
 
@@ -908,5 +871,465 @@ a.fm-tile {
   .fm-app-form .fm-textarea {
     height: 100%;
     min-height: 160px;
+  }
+}
+
+/* 13. Dashboard ---------------------------------------------------------- */
+/* Home dashboard: a panel stack that fills the right-hand area on wide
+   screens (where the app cards open) and flows inline on narrow ones. */
+:root {
+  --contrib-0: var(--tile);
+  --contrib-1: light-dark(var(--lime-300), var(--lime-900));
+  --contrib-2: light-dark(var(--lime-500), var(--lime-700));
+  --contrib-3: light-dark(var(--lime-700), var(--lime-500));
+  --contrib-4: light-dark(var(--lime-900), var(--lime-300));
+}
+.fm-dashboard {
+  border-top: 1px solid var(--line);
+  margin-top: 48px;
+  padding-top: 24px;
+}
+.fm-dashboard__panels {
+  display: grid;
+  gap: 16px;
+}
+/* The dashboard is mounted by JS after the page entrance, so its panels deal
+   themselves in rather than riding the page turnstile. */
+.fm-dashboard__panels > .fm-panel {
+  animation: fm-dash-in 460ms var(--ease-out) backwards;
+}
+.fm-dashboard__panels > .fm-panel:nth-child(2) {
+  animation-delay: 70ms;
+}
+.fm-dashboard__panels > .fm-panel:nth-child(3) {
+  animation-delay: 140ms;
+}
+.fm-dashboard__panels > .fm-panel:nth-child(4) {
+  animation-delay: 210ms;
+}
+.fm-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 16px;
+}
+.fm-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.fm-panel__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+.fm-dashboard a {
+  color: var(--blue);
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fm-dashboard a:hover {
+    text-decoration: underline;
+  }
+}
+.fm-number {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.fm-note {
+  margin: 0;
+  border-left: 3px solid var(--blue);
+  padding: 4px 0 4px 16px;
+  font-size: var(--text-sm);
+}
+.fm-skeleton {
+  height: 14px;
+  background: var(--tile);
+  animation: fm-breathe 1.5s ease-in-out infinite;
+}
+@keyframes fm-breathe {
+  50% { opacity: 0.48; }
+}
+
+/* Résumé launch */
+.fm-dash-resume {
+  display: grid;
+  gap: 12px;
+}
+.fm-dash-resume .fm-btn {
+  justify-self: start;
+}
+
+/* Keyword tags */
+.fm-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+/* Contribution heatmap */
+.fm-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.fm-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 96px;
+  padding: 14px 16px;
+  background: var(--tile);
+}
+.fm-stat__value {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.fm-stat__label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+.fm-stat--featured {
+  background: var(--blue);
+  color: var(--on-accent);
+}
+.fm-stat--featured .fm-stat__label {
+  color: color-mix(in srgb, var(--on-accent) 82%, transparent);
+}
+.fm-contrib__chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 4px 6px;
+}
+.fm-contrib__months {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 0.625rem;
+  line-height: 1.2;
+}
+.fm-contrib__months span {
+  width: max-content;
+  overflow: visible;
+  white-space: nowrap;
+}
+.fm-contrib__days {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 2px;
+  color: var(--muted);
+  font-size: 0.625rem;
+}
+.fm-contrib__days span {
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+.fm-contrib__cells {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  gap: 2px;
+}
+.fm-contrib__cell {
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--contrib-0);
+}
+.fm-contrib__cell[data-level="1"] { background: var(--contrib-1); }
+.fm-contrib__cell[data-level="2"] { background: var(--contrib-2); }
+.fm-contrib__cell[data-level="3"] { background: var(--contrib-3); }
+.fm-contrib__cell[data-level="4"] { background: var(--contrib-4); }
+.fm-contrib__cell[data-level="empty"] { background: transparent; }
+.fm-contrib__cell[data-level="out"] { background: transparent; }
+
+/* Year selector */
+.fm-year {
+  display: inline-block;
+}
+.fm-year__select {
+  width: auto;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 28px 0 10px;
+  font-size: var(--text-sm);
+}
+.fm-year::after {
+  right: 10px;
+}
+.fm-contrib__legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.625rem;
+}
+.fm-contrib__scale {
+  display: inline-flex;
+  gap: 3px;
+}
+.fm-contrib__scale i {
+  width: 11px;
+  height: 11px;
+  background: var(--contrib-0);
+}
+.fm-contrib__scale i[data-level="1"] { background: var(--contrib-1); }
+.fm-contrib__scale i[data-level="2"] { background: var(--contrib-2); }
+.fm-contrib__scale i[data-level="3"] { background: var(--contrib-3); }
+.fm-contrib__scale i[data-level="4"] { background: var(--contrib-4); }
+.fm-contrib__repos {
+  margin: 12px 0 0;
+}
+.fm-contrib__skeleton {
+  width: 100%;
+  height: 110px;
+}
+
+/* Writing */
+.fm-posts {
+  display: grid;
+}
+.fm-post {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 120ms var(--ease-out);
+}
+.fm-post:first-child {
+  padding-top: 0;
+}
+.fm-post:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.fm-post:active {
+  transform: scale(0.99);
+}
+.fm-post__title {
+  color: var(--text);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+  transition: color 150ms var(--ease-out);
+}
+.fm-post__date {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fm-post:hover .fm-post__title {
+    color: var(--blue);
+  }
+}
+
+/* Socials */
+.fm-socials {
+  display: grid;
+}
+.fm-social {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 120ms var(--ease-out);
+}
+.fm-social:first-child {
+  padding-top: 0;
+}
+.fm-social:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.fm-social:active {
+  transform: scale(0.99);
+}
+.fm-social__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: color 150ms var(--ease-out);
+}
+.fm-social__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
+}
+.fm-social__name {
+  color: var(--text);
+  font-size: var(--text-md);
+  transition: color 150ms var(--ease-out);
+}
+.fm-social__handle {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.fm-social__arrow {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fm-social:hover .fm-social__name,
+  .fm-social:hover .fm-social__icon {
+    color: var(--blue);
+  }
+}
+@keyframes fm-dash-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Blog index */
+.fm-blog-post {
+  display: grid;
+  gap: 6px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 120ms var(--ease-out);
+  animation: fm-dash-in 320ms var(--ease-out) backwards;
+}
+.fm-blog-post:first-child {
+  padding-top: 0;
+}
+.fm-blog-post:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.fm-blog-post:nth-child(2) {
+  animation-delay: 60ms;
+}
+.fm-blog-post:nth-child(3) {
+  animation-delay: 120ms;
+}
+.fm-blog-post:active {
+  transform: scale(0.99);
+}
+.fm-blog-post__title {
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 300;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  transition: color 150ms var(--ease-out);
+}
+.fm-blog-post__date {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.fm-blog-post__summary {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fm-blog-post:hover .fm-blog-post__title {
+    color: var(--blue);
+  }
+}
+
+/* Wide screens: the dashboard occupies the same right-hand area as the app
+   cards. A card (z-index 40) overlays it when open. */
+@media (min-width: 1100px) {
+  .fm-dashboard {
+    position: fixed;
+    top: clamp(24px, 5vh, 56px);
+    bottom: clamp(24px, 5vh, 56px);
+    left: calc(var(--content-width) + 40px);
+    right: clamp(24px, 5vw, 72px);
+    z-index: 30;
+    margin: 0;
+    border-top: 0;
+    padding-top: 0;
+    overflow: auto;
+  }
+  .fm-dashboard__panels {
+    max-width: 640px;
+    margin-left: auto;
+  }
+}
+
+/* 14. Résumé picker card ------------------------------------------------- */
+/* Reuses the .fm-app-form card shell: fixed right-hand area on wide screens,
+   inline reveal on narrow, Metro turnstile entrance/exit. */
+.fm-resume__list {
+  display: grid;
+}
+.fm-resume__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+.fm-resume__item:first-child {
+  padding-top: 0;
+}
+.fm-resume__item:last-child {
+  border-bottom: 0;
+}
+.fm-resume__copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.fm-resume__role {
+  font-size: var(--text-md);
+}
+.fm-resume__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fm-resume__action {
+  flex: 0 0 auto;
+}
+.fm-resume__missing {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.fm-resume__note {
+  margin: 16px 0 0;
+}
+@media (min-width: 1100px) {
+  .fm-resume {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .fm-resume__list {
+    overflow: auto;
+    min-height: 0;
   }
 }
