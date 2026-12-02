@@ -8,7 +8,7 @@
 // the public, CORS-enabled contributions proxy (github-contributions-api.jogruber.de,
 // ?y=all). If that is unavailable, the graph falls back to a heatmap derived
 // from the official public events API. All API strings are set with textContent.
-(() => {
+const bootDashboard = () => {
   const USER = "dakshshrivastav";
   const API = `https://api.github.com/users/${USER}`;
   const CONTRIB_API = `https://github-contributions-api.jogruber.de/v4/${USER}?y=all`;
@@ -386,4 +386,48 @@
   renderPosts();
   renderSocials();
   load();
-})();
+};
+
+// Mount after the page turnstile, not during it: .home's entrance animates a
+// transform, which makes it the containing block for the fixed dashboard and
+// collapses its box (left 720px + right clamp against a 680px-wide ancestor)
+// until the animation ends — the panels would deal themselves in invisibly,
+// then pop to full size. Waiting for fm-page-in lets them deal into a stable
+// viewport-positioned box instead.
+const dashboardHost = document.querySelector("[data-fm-dashboard-host]");
+const page = document.querySelector(".home");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let booted = false;
+const boot = () => {
+  if (booted) return;
+  booted = true;
+  bootDashboard();
+};
+if (dashboardHost) {
+  if (!page || reduceMotion.matches) {
+    boot();
+  } else {
+    const timer = window.setTimeout(boot, 600); // safety net if animationend never fires
+    page.addEventListener("animationend", (event) => {
+      if (event.animationName === "fm-page-in") {
+        window.clearTimeout(timer);
+        boot();
+      }
+    });
+  }
+
+  // bfcache restores replay the page turnstile (transitions.js); re-gate the
+  // dashboard so it doesn't collapse-and-pop, then deal the panels in again.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted || reduceMotion.matches || !booted) return;
+    dashboardHost.style.visibility = "hidden";
+    window.setTimeout(() => {
+      dashboardHost.style.visibility = "";
+      dashboardHost.querySelectorAll(".fm-dashboard__panels > .fm-panel").forEach((panel) => {
+        panel.style.animation = "none";
+        void panel.offsetWidth;
+        panel.style.animation = "";
+      });
+    }, 460); // page entrance (420ms) + a beat
+  });
+}

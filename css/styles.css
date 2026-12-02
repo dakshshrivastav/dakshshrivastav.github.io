@@ -1314,11 +1314,19 @@ a.fm-tile {
     margin: 0;
     border-top: 0;
     padding-top: 0;
-    overflow: auto;
+    overflow-y: auto;
+    /* The panels deal in from translateX(36px) past the right edge; clip the
+       horizontal overflow so the entrance doesn't flash a scrollbar. */
+    overflow-x: clip;
+    display: flex;
+    flex-direction: column;
   }
   .fm-dashboard__panels {
     max-width: 640px;
-    margin-left: auto;
+    /* Auto top/bottom margins center the stack against the centered left
+       column when it fits, and collapse to 0 when it overflows so a tall
+       stack still scrolls from the top (safe centering). */
+    margin: auto 0 auto auto;
   }
 }
 
