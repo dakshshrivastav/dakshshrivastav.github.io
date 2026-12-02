@@ -193,7 +193,7 @@ button {
    pure CSS — ambient.js only ramps its speed on entrance, then hands back. */
 
 /* Registered so the orb hues interpolate smoothly when the page palette
-   changes (transitions.js retargets data-ambient on the way out). */
+   changes (the orbs morph from the previous page's palette on arrival). */
 @property --orb-a {
   syntax: "<color>";
   inherits: true;
@@ -263,16 +263,16 @@ button {
   border-radius: 50%;
   will-change: transform;
   transition:
-    --orb-a 280ms var(--ease-in-out),
-    --orb-b 280ms var(--ease-in-out),
-    --orb-c 280ms var(--ease-in-out);
+    --orb-a 700ms var(--ease-in-out),
+    --orb-b 700ms var(--ease-in-out),
+    --orb-c 700ms var(--ease-in-out);
 }
 .fm-ambient__orb--a {
   top: -14vmax;
   left: -10vmax;
   width: 62vmax;
   height: 62vmax;
-  background: radial-gradient(circle at 50% 50%, var(--orb-a) 0%, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, var(--orb-a) 0%, var(--orb-a) 30%, transparent 70%);
   animation: fm-ambient-a 30s var(--ease-in-out) -6s infinite;
 }
 .fm-ambient__orb--b {
@@ -280,7 +280,7 @@ button {
   bottom: -16vmax;
   width: 56vmax;
   height: 56vmax;
-  background: radial-gradient(circle at 50% 50%, var(--orb-b) 0%, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, var(--orb-b) 0%, var(--orb-b) 30%, transparent 70%);
   animation: fm-ambient-b 36s var(--ease-in-out) -14s infinite;
 }
 .fm-ambient__orb--c {
@@ -288,7 +288,7 @@ button {
   right: 4vmax;
   width: 44vmax;
   height: 44vmax;
-  background: radial-gradient(circle at 50% 50%, var(--orb-c) 0%, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, var(--orb-c) 0%, var(--orb-c) 30%, transparent 70%);
   animation: fm-ambient-c 44s var(--ease-in-out) -22s infinite;
 }
 /* Acrylic veil: a translucent tint that frosts the orbs plus a fine static

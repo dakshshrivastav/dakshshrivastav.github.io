@@ -1,40 +1,65 @@
-// Ambient orb entrance settle.
-// The drift is a CSS compositor animation (transform/opacity only). On page
-// load it starts fast and eases down to its slow ambient pace by the time the
-// page's panels finish dealing in (~1.1s). This only ramps playbackRate during
-// that entrance window, then hands back to pure CSS — no per-frame JS after.
+// Ambient bokeh motion — an out-of-focus night ride.
+// Colour: morph from the previous page's palette (placed before first paint by
+//   theme-init.js) to this page's own scheme — a long, smooth transition.
+// Motion: soft bokeh discs that float. Each carries a calm CSS drift
+//   (compositor). On arrival / colour shift it gets a fresh translational
+//   surge — a random drift offset and focus-breathe that sheds energy under
+//   heavy damping (expo-out) back into the float. No spinning: bokeh just
+//   drifts. The surge is additive WAAPI (transform only) and randomised, so
+//   every page gets a new trajectory, never a canned replay. No per-frame JS.
 (() => {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const root = document.documentElement;
   const orbs = [...document.querySelectorAll(".fm-ambient__orb")];
   if (!orbs.length) return;
 
-  const START_RATE = 7;   // fast deal-in movement (× the authored pace)
-  const RAMP_MS = 1100;   // settled by the end of the panel wave
-  let raf = 0;
+  // --- Colour morph from the previous page -------------------------------
+  const target = root.dataset.ambientTarget || root.dataset.ambient;
+  try { sessionStorage.removeItem("fm-ambient-from"); } catch { /* storage unavailable */ }
+  if (target && root.dataset.ambient !== target) {
+    // Previous palette is the first-paint style; switching to our own on the
+    // next frame starts the (700ms) CSS colour transition from it.
+    requestAnimationFrame(() => { root.dataset.ambient = target; });
+  }
 
-  // Only the drift keyframes — never the colour transitions on the same nodes.
-  const driftAnimations = () =>
-    orbs.flatMap((orb) =>
-      orb.getAnimations().filter((a) => a.animationName?.startsWith("fm-ambient")));
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const sign = () => (Math.random() < 0.5 ? -1 : 1);
+
+  // --- Fresh drift surge --------------------------------------------------
+  // Each bokeh light starts a little displaced and defocused, then glides back
+  // onto its float as the energy decays — translation and scale only, no spin.
+  const impulse = (orb, i) => {
+    const dx = rand(3, 6) * sign();         // vw drift surge
+    const dy = rand(2.5, 5) * sign();       // vh drift surge
+    const scale = rand(0.92, 1.1);          // soft focus breathe
+    orb.animate([
+      { transform: `translate3d(${dx}vw, ${dy}vh, 0) scale(${scale})` },
+      { transform: "translate3d(0, 0, 0) scale(1)" },
+    ], {
+      duration: rand(1400, 1800),
+      delay: i * rand(30, 90),
+      easing: "cubic-bezier(0.16, 1, 0.3, 1)",  // heavy liquid damping
+      composite: "add",   // lands back on the float with no jump (fill: none)
+      fill: "none",
+    });
+    // Re-phase the calm drift so the settled float is fresh too.
+    for (const a of orb.getAnimations()) {
+      if (!a.animationName?.startsWith("fm-ambient")) continue;
+      const dur = a.effect?.getTiming?.().duration;
+      if (typeof dur === "number") a.currentTime = Math.random() * dur;
+    }
+  };
 
   const settle = () => {
     if (reduceMotion.matches) return;
-    const anims = driftAnimations();
-    if (!anims.length) { raf = requestAnimationFrame(settle); return; }
-    cancelAnimationFrame(raf);
-    const t0 = performance.now();
-    const tick = (now) => {
-      const p = Math.min(1, (now - t0) / RAMP_MS);
-      const eased = 1 - (1 - p) * (1 - p);   // ease-out quad: gradual deceleration
-      const rate = START_RATE + (1 - START_RATE) * eased;
-      for (const a of anims) a.playbackRate = rate;
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else for (const a of anims) a.playbackRate = 1;
-    };
-    raf = requestAnimationFrame(tick);
+    orbs.forEach(impulse);
   };
 
   requestAnimationFrame(settle);
-  // Replay the settle when restored from the bfcache.
-  window.addEventListener("pageshow", (event) => { if (event.persisted) settle(); });
+  // bfcache: hold this page's palette and throw a fresh surge.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    if (target) root.dataset.ambient = target;
+    settle();
+  });
 })();

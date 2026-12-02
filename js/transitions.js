@@ -6,14 +6,9 @@
   if (!page) return;
 
   const root = document.documentElement;
-  const ownAmbient = root.dataset.ambient || "home";
-  // Map a destination pathname to its night-drive palette so the background
-  // morphs toward the next page's colours during the turnstile exit.
-  const ambientFor = (pathname) => {
-    if (/(^|\/)blog(\/|\.html|$)/.test(pathname)) return "writing";
-    const name = (pathname.split("/").pop() || "").replace(/\.html$/, "");
-    return { design: "design", software: "software", hardware: "hardware" }[name] || "home";
-  };
+  // theme-init may have swapped data-ambient to the previous page's palette for
+  // the arrival morph; ambientTarget holds this page's own scheme.
+  const ownAmbient = root.dataset.ambientTarget || root.dataset.ambient || "home";
 
   let leaving = false;
 
@@ -25,12 +20,9 @@
     }
     leaving = true;
     page.classList.add("is-leaving");
-    // Retarget the ambient palette to the destination. The registered orb
-    // colours transition over the same 280ms as the turnstile, landing on the
-    // next page's palette so the colour change reads as one continuous move.
-    try {
-      root.dataset.ambient = ambientFor(new URL(href, window.location.href).pathname);
-    } catch { /* keep the current palette if the URL is unexpected */ }
+    // Hand this page's palette to the next one. It morphs from these colours to
+    // its own on arrival — a longer, smoother transition than the turnstile.
+    try { sessionStorage.setItem("fm-ambient-from", ownAmbient); } catch { /* storage unavailable */ }
 
     let done = false;
     const finish = () => {
