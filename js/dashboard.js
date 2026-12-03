@@ -33,10 +33,13 @@ const bootDashboard = () => {
   const host = document.querySelector("[data-fm-dashboard-host]");
   if (!host) return;
 
+  // The obscure marker lives on each panel, not the host: an inline app card
+  // is placed between panels while open (cards.js) and must stay outside the
+  // inert subtree it sits in the middle of.
   const TEMPLATE = `
     <section class="fm-dashboard" aria-label="Dashboard">
       <div class="fm-dashboard__panels">
-        <section class="fm-panel" aria-labelledby="fm-dash-resume">
+        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-resume">
           <div class="fm-panel__head"><h3 class="fm-panel__title" id="fm-dash-resume">Résumé</h3></div>
           <div class="fm-dash-resume">
             <span class="fm-caption">Hiring? Grab a résumé tailored to the role.</span>
@@ -47,7 +50,7 @@ const bootDashboard = () => {
           </div>
         </section>
 
-        <section class="fm-panel" aria-labelledby="fm-dash-gh">
+        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-gh">
           <div class="fm-panel__head">
             <h3 class="fm-panel__title" id="fm-dash-gh">GitHub activity</h3>
             <span class="fm-select-wrap fm-year">
@@ -69,11 +72,13 @@ const bootDashboard = () => {
             </div>
           </div>
           <div class="fm-contrib__chart">
-            <div class="fm-contrib__months" data-fm-months aria-hidden="true"></div>
             <div class="fm-contrib__days" aria-hidden="true">
               <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
             </div>
-            <div class="fm-contrib__cells" data-fm-cells role="img" aria-label="Contribution heatmap"></div>
+            <div class="fm-contrib__scroll">
+              <div class="fm-contrib__months" data-fm-months aria-hidden="true"></div>
+              <div class="fm-contrib__cells" data-fm-cells role="img" aria-label="Contribution heatmap"></div>
+            </div>
           </div>
           <div class="fm-contrib__legend">
             <span>Less</span>
@@ -85,7 +90,7 @@ const bootDashboard = () => {
           <p class="fm-caption fm-contrib__repos" data-fm-repos></p>
         </section>
 
-        <section class="fm-panel" aria-labelledby="fm-dash-writing">
+        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-writing">
           <div class="fm-panel__head">
             <h3 class="fm-panel__title" id="fm-dash-writing">Writing</h3>
             <a class="fm-caption" href="${BLOG_URL}">All posts<span aria-hidden="true"> →</span></a>
@@ -93,7 +98,7 @@ const bootDashboard = () => {
           <div class="fm-posts" data-fm-posts></div>
         </section>
 
-        <section class="fm-panel" aria-labelledby="fm-dash-socials">
+        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-socials">
           <div class="fm-panel__head"><h3 class="fm-panel__title" id="fm-dash-socials">Socials</h3></div>
           <div class="fm-socials" data-fm-socials></div>
         </section>
@@ -133,7 +138,7 @@ const bootDashboard = () => {
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  // ---- heatmap (one calendar year; fits the panel width, no scroll) ----
+  // ---- heatmap (one calendar year; fits the panel width, pans on phones) ----
   let allContribs = [];
   let currentYear = String(new Date().getFullYear());
 
@@ -191,7 +196,9 @@ const bootDashboard = () => {
         cellsEl.append(cell);
       }
     }
-    const cols = `repeat(${weeks}, minmax(0, 1fr))`;
+    // --contrib-cell-min is 0 on wide screens (fit the panel) and 8px on
+    // phones, where the chart scrolls instead of squeezing cells to ~3px.
+    const cols = `repeat(${weeks}, minmax(var(--contrib-cell-min, 0px), 1fr))`;
     cellsEl.style.gridTemplateColumns = cols;
     monthsEl.style.gridTemplateColumns = cols;
     totalEl.textContent = String(total);

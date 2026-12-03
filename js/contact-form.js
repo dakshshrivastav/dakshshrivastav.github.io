@@ -52,7 +52,7 @@
             </select>
           </span>
         </label>
-        <label class="fm-field fm-app-form__wide">
+        <label class="fm-field fm-app-form__wide fm-app-form__message">
           <span class="fm-label">Message</span>
           <textarea class="fm-textarea" id="contact-message" name="message" placeholder="Message" required maxlength="1500" rows="4"></textarea>
         </label>

@@ -77,6 +77,9 @@
     closeSelector: "[data-fm-resume-close]",
     focusSelector: "[data-fm-resume-close]",
     onOpen: checkAvailability,
+    // Inline: open right after the panel holding the launch button, not at
+    // the host slot below the whole dashboard.
+    inlineAnchor: (trigger) => (trigger || document.querySelector("[data-fm-resume-open]"))?.closest(".fm-panel") || null,
   });
 
   // Delegated so the launch button mounted later by dashboard.js still works.

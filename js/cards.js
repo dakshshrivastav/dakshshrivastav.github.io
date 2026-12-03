@@ -12,6 +12,7 @@
 (() => {
   const open = new Set();
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const inline = window.matchMedia("(max-width: 1099.98px)");
 
   const syncInert = () => {
     const any = open.size > 0;
@@ -21,18 +22,40 @@
     });
   };
 
-  const create = ({ id, node, closeSelector, focusSelector, onOpen }) => {
+  const create = ({ id, node, closeSelector, focusSelector, onOpen, inlineAnchor }) => {
     let activeTrigger = null;
+    // The card's resting slot (its mount host). While open below the split
+    // layout, a card with an inlineAnchor is placed right after that anchor
+    // instead — its host may sit far from the trigger in the inline flow (the
+    // résumé host is after the whole dashboard). Closing restores the slot.
+    const slot = { parent: node.parentNode, next: node.nextSibling };
+    const place = () => {
+      const anchor = open.has(id) && inline.matches ? inlineAnchor?.(activeTrigger) : null;
+      if (anchor && anchor.parentNode) {
+        if (node.parentNode !== anchor.parentNode || node.previousSibling !== anchor) anchor.after(node);
+      } else if (node.parentNode !== slot.parent || node.nextSibling !== slot.next) {
+        slot.parent.insertBefore(node, slot.next);
+      }
+    };
+    inline.addEventListener?.("change", () => {
+      if (!open.has(id)) return;
+      place();
+      // Crossing into the inline flow while open can leave the card off-screen.
+      if (inline.matches) node.scrollIntoView({ block: "nearest" });
+    });
     const setExpanded = (value) => {
       if (activeTrigger?.hasAttribute("aria-expanded")) activeTrigger.setAttribute("aria-expanded", value);
     };
     const finishClose = () => {
       node.hidden = true;
       node.classList.remove("is-opening", "is-closing");
+      place();
     };
 
     const openCard = (trigger) => {
       activeTrigger = trigger || null;
+      open.add(id);
+      place();
       node.hidden = false;
       node.classList.remove("is-closing", "is-opening");
       // Reflow restarts the entrance cleanly when the card is opened again.
@@ -40,11 +63,17 @@
       node.classList.add("is-opening");
       // Ask any other open card to close before this one takes the area.
       document.dispatchEvent(new CustomEvent("fm-card-open", { detail: { id } }));
-      open.add(id);
       syncInert();
       setExpanded("true");
       onOpen?.();
       node.querySelector(focusSelector)?.focus({ preventScroll: true });
+      // Below the split-layout breakpoint the card expands inline and can sit
+      // off-screen; bring it into view. Fixed-area cards are always visible.
+      // (scroll-behavior: smooth comes from the base CSS; the reduced-motion
+      // block flattens it.)
+      if (inline.matches) {
+        node.scrollIntoView({ block: "nearest" });
+      }
     };
 
     const closeCard = () => {
