@@ -24,6 +24,7 @@
 
   const create = ({ id, node, closeSelector, focusSelector, onOpen, inlineAnchor }) => {
     let activeTrigger = null;
+    let flipGen = 0;
     // The card's resting slot (its mount host). While open below the split
     // layout, a card with an inlineAnchor is placed right after that anchor
     // instead — its host may sit far from the trigger in the inline flow (the
@@ -47,9 +48,57 @@
       if (activeTrigger?.hasAttribute("aria-expanded")) activeTrigger.setAttribute("aria-expanded", value);
     };
     const finishClose = () => {
-      node.hidden = true;
-      node.classList.remove("is-opening", "is-closing");
-      place();
+      const collapse = () => {
+        node.hidden = true;
+        node.classList.remove("is-opening", "is-closing");
+        place();
+      };
+      // Inline close: hiding the card collapses its box in one frame, jerking
+      // everything below upward. FLIP the movers (transform only, compositor):
+      // pin them at their old position, then glide to the new layout on the
+      // floaty token. Panels compose with their mid-flight recede transform
+      // and keep their CSS transition, so the recovery rides the depth wave.
+      if (!inline.matches || reduceMotion.matches) { collapse(); return; }
+      // Scroll anchoring would compensate the collapse on its own and fight
+      // the FLIP; the glide is the only recovery mechanism for this window.
+      document.body.style.overflowAnchor = "none";
+      const movers = [];
+      for (let el = node; el && el.parentElement !== document.body; el = el.parentElement) {
+        for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) movers.push(sib);
+      }
+      const before = movers.map((m) => m.getBoundingClientRect().top);
+      collapse();
+      const pinned = [];
+      movers.forEach((m, i) => {
+        const d = before[i] - m.getBoundingClientRect().top;
+        if (Math.abs(d) < 1) return;
+        const mid = getComputedStyle(m).transform;
+        m.style.transition = "none";
+        m.style.transform = `translateY(${d}px)` + (mid !== "none" ? ` ${mid}` : "");
+        pinned.push(m);
+      });
+      if (pinned.length === 0) { document.body.style.overflowAnchor = ""; return; }
+      void document.body.offsetWidth;
+      const gen = ++flipGen;
+      pinned.forEach((m) => {
+        m.style.transition = m.classList.contains("fm-panel") ? "" : "transform 420ms var(--ease-in-out)";
+        m.style.transform = "";
+      });
+      const clean = (m) => { m.style.transition = ""; m.style.transform = ""; };
+      pinned.forEach((m) => {
+        const done = (e) => {
+          if (e && e.propertyName !== "transform") return;
+          m.removeEventListener("transitionend", done);
+          if (gen === flipGen) clean(m);
+        };
+        m.addEventListener("transitionend", done);
+        window.setTimeout(() => {
+          if (gen !== flipGen) return;
+          m.removeEventListener("transitionend", done);
+          clean(m);
+          document.body.style.overflowAnchor = "";
+        }, 700);
+      });
     };
 
     const openCard = (trigger) => {
