@@ -250,9 +250,11 @@ button {
   overflow: hidden;
   pointer-events: none;
   opacity: 1;
-  transition: opacity 420ms var(--ease-out);
+  /* Ambient layer motion is floaty (ease-in-out), like the orb colour morph —
+     not the front-loaded ease-out the lead entrances use. */
+  transition: opacity 420ms var(--ease-in-out);
 }
-/* Gentle "lights up" settle on arrival, synced with the page deal-in. */
+/* Gentle "lights up" settle on arrival, alongside the page deal-in. */
 @starting-style {
   .fm-ambient {
     opacity: 0.8;
@@ -782,6 +784,11 @@ button {
   padding: 0 8px;
   color: var(--muted);
   font-size: 0.6875rem;
+  /* Bridge the active-segment swap so the state change reads instead of
+     teleporting; matches the site's 150ms colour transitions. */
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
 .theme-control input:checked + span {
   background: var(--text);

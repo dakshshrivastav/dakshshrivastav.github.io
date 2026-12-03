@@ -42,12 +42,9 @@
       composite: "add",   // lands back on the float with no jump (fill: none)
       fill: "none",
     });
-    // Re-phase the calm drift so the settled float is fresh too.
-    for (const a of orb.getAnimations()) {
-      if (!a.animationName?.startsWith("fm-ambient")) continue;
-      const dur = a.effect?.getTiming?.().duration;
-      if (typeof dur === "number") a.currentTime = Math.random() * dur;
-    }
+    // The calm drift is left running continuously. Re-phasing it (jumping its
+    // currentTime to a random point) teleported the orbs on arrival — a hard
+    // jerk — so the surge alone carries the fresh trajectory.
   };
 
   const settle = () => {
