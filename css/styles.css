@@ -51,6 +51,20 @@
     "Segoe UI", sans-serif;
   --ease-out: cubic-bezier(0.1, 0.9, 0.2, 1);
   --ease-in-out: cubic-bezier(0.2, 0, 0, 1);
+  /* Turnstile magnitudes, substituted inside the Metro keyframe family. The
+     split layout (≥1100px) keeps the landed swing; below it the column and
+     cards are full-bleed, so the same angles would trapezoid across the whole
+     screen and read as skew — the inline regime gentles them (section 12). */
+  --turn-p: 1200px;
+  --turn-x: 28px;
+  --turn-ry: -14deg;
+  --turn-out-x: -24px;
+  --turn-out-ry: 12deg;
+  --card-p: 1100px;
+  --card-x: 36px;
+  --card-ry: -17deg;
+  --card-out-x: -22px;
+  --card-out-ry: 10deg;
   --content-width: 680px;
   /* Right-hand app area, shared by the dashboard stack and the app cards so
      both states speak one column language. */
@@ -791,44 +805,44 @@ button,
 @keyframes fm-page-in {
   0% {
     opacity: 0;
-    transform: perspective(1200px) translateX(28px) rotateY(-14deg);
+    transform: perspective(var(--turn-p)) translateX(var(--turn-x)) rotateY(var(--turn-ry));
   }
   100% {
     opacity: 1;
-    transform: perspective(1200px) translateX(0) rotateY(0);
+    transform: perspective(var(--turn-p)) translateX(0) rotateY(0);
   }
 }
 @keyframes fm-page-out {
   0% {
     opacity: 1;
-    transform: perspective(1200px) translateX(0) rotateY(0);
+    transform: perspective(var(--turn-p)) translateX(0) rotateY(0);
   }
   100% {
     opacity: 0;
-    transform: perspective(1200px) translateX(-24px) rotateY(12deg);
+    transform: perspective(var(--turn-p)) translateX(var(--turn-out-x)) rotateY(var(--turn-out-ry));
   }
 }
 @keyframes fm-metro-app-open {
   0% {
     opacity: 0;
-    transform: perspective(1100px) translateX(36px) rotateY(-17deg);
+    transform: perspective(var(--card-p)) translateX(var(--card-x)) rotateY(var(--card-ry));
   }
   58% {
     opacity: 1;
   }
   100% {
     opacity: 1;
-    transform: perspective(1100px) translateX(0) rotateY(0);
+    transform: perspective(var(--card-p)) translateX(0) rotateY(0);
   }
 }
 @keyframes fm-metro-app-close {
   0% {
     opacity: 1;
-    transform: perspective(1100px) translateX(0) rotateY(0);
+    transform: perspective(var(--card-p)) translateX(0) rotateY(0);
   }
   100% {
     opacity: 0;
-    transform: perspective(1100px) translateX(-22px) rotateY(10deg);
+    transform: perspective(var(--card-p)) translateX(var(--card-out-x)) rotateY(var(--card-out-ry));
   }
 }
 @keyframes fm-metro-app-content {
@@ -1009,6 +1023,20 @@ a.fm-tile {
 /* Below the split layout the column stands alone: center it and pad both
    edges symmetrically (notch-safe in landscape). */
 @media (max-width: 1099.98px) {
+  /* Full-bleed column/cards: gentle the turnstile so the turn never reads as
+     skew across the whole screen. Same keyframe family, same easing tokens. */
+  :root {
+    --turn-p: 1800px;
+    --turn-x: 8px;
+    --turn-ry: -4deg;
+    --turn-out-x: -6px;
+    --turn-out-ry: 3deg;
+    --card-p: 1600px;
+    --card-x: 10px;
+    --card-ry: -5deg;
+    --card-out-x: -6px;
+    --card-out-ry: 3deg;
+  }
   .home {
     margin: 0 auto;
     padding-left: max(clamp(20px, 5vw, 40px), env(safe-area-inset-left, 0px));
