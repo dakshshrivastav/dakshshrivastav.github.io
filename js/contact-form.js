@@ -66,68 +66,29 @@
     </form>
   `;
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const host = document.querySelector("[data-fm-contact-host]");
   if (!host) return;
 
   host.insertAdjacentHTML("beforeend", TEMPLATE);
   const form = host.querySelector(".fm-app-form");
   const status = form.querySelector("[data-fm-app-status]");
-  const closeButtons = form.querySelectorAll("[data-fm-app-form-close]");
 
-  let activeTrigger = null;
-
-  const setExpanded = (value) => {
-    if (activeTrigger?.hasAttribute("aria-expanded")) {
-      activeTrigger.setAttribute("aria-expanded", value);
-    }
-  };
-
-  const finishClose = () => {
-    form.hidden = true;
-    form.classList.remove("is-opening", "is-closing");
-  };
-
-  const open = (trigger) => {
-    activeTrigger = trigger || null;
-    form.hidden = false;
-    form.classList.remove("is-closing", "is-opening");
-    // Reflow restarts the entrance cleanly when the form is opened again.
-    void form.offsetWidth;
-    form.classList.add("is-opening");
-    window.FmCards?.open("contact");
-    setExpanded("true");
-    if (status) {
-      status.hidden = true;
-      status.textContent = "";
-      delete status.dataset.state;
-    }
-    const firstField = form.querySelector("input, select, textarea");
-    firstField?.focus({ preventScroll: true });
-  };
-
-  const close = () => {
-    setExpanded("false");
-    activeTrigger?.focus({ preventScroll: true });
-    if (form.hidden) return;
-    window.FmCards?.close("contact");
-
-    if (reduceMotion.matches) {
-      finishClose();
-      return;
-    }
-
-    form.classList.remove("is-opening");
-    form.classList.add("is-closing");
-    const onCloseEnd = (event) => {
-      if (event.target !== form || event.animationName !== "fm-metro-app-close") return;
-      form.removeEventListener("animationend", onCloseEnd);
-      finishClose();
-    };
-    form.addEventListener("animationend", onCloseEnd);
-  };
-
-  closeButtons.forEach((button) => button.addEventListener("click", close));
+  // The shared card shell (cards.js) owns the turnstile open/close, focus
+  // return, aria-expanded and cross-card coordination; this component only
+  // supplies its markup and the per-open status reset.
+  const card = window.FmCards.create({
+    id: "contact",
+    node: form,
+    closeSelector: "[data-fm-app-form-close]",
+    focusSelector: "input, select, textarea",
+    onOpen: () => {
+      if (status) {
+        status.hidden = true;
+        status.textContent = "";
+        delete status.dataset.state;
+      }
+    },
+  });
 
   // UI-only: validate and show a placeholder status. No network request.
   form.addEventListener("submit", (event) => {
@@ -140,24 +101,17 @@
     }
   });
 
-  reduceMotion.addEventListener?.("change", (event) => {
-    if (event.matches && form.classList.contains("is-closing")) finishClose();
-  });
-  document.addEventListener("fm-card-open", (event) => {
-    if (event.detail.id !== "contact" && !form.hidden) close();
-  });
-
   // Wire triggers: the launch button and any in-place "send a message" link.
   document.querySelectorAll('[data-fm-app-open="contact-form"]').forEach((button) => {
-    button.addEventListener("click", () => open(button));
+    button.addEventListener("click", () => card.open(button));
   });
   document.querySelectorAll("[data-fm-contact-link]").forEach((link) => {
     link.addEventListener("click", (event) => {
       event.preventDefault();
-      open(link);
+      card.open(link);
     });
   });
 
   // Public API so the component can be opened independently from anywhere.
-  window.FmContactForm = { open, close, form };
+  window.FmContactForm = { open: card.open, close: card.close, form };
 })();

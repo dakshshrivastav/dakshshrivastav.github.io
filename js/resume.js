@@ -14,7 +14,6 @@
 
   const host = document.querySelector("[data-fm-resume-host]");
   if (!host) return;
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const TEMPLATE = `
     <div class="fm-app-form fm-resume" id="resume-picker" role="dialog" aria-labelledby="resume-title" hidden>
@@ -35,12 +34,7 @@
   const card = host.querySelector(".fm-resume");
   const list = card.querySelector("[data-fm-resume-list]");
 
-  const el = (tag, cls, text) => {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text != null) node.textContent = text;
-    return node;
-  };
+  const el = window.FmEl;
 
   // Build one row per variant; the action area is resolved on open.
   const items = VARIANTS.map((v) => {
@@ -75,56 +69,21 @@
     }));
   };
 
-  let activeTrigger = null;
-  const setExpanded = (value) => {
-    if (activeTrigger?.hasAttribute("aria-expanded")) activeTrigger.setAttribute("aria-expanded", value);
-  };
-  const finishClose = () => {
-    card.hidden = true;
-    card.classList.remove("is-opening", "is-closing");
-  };
-
-  const open = (trigger) => {
-    activeTrigger = trigger || null;
-    card.hidden = false;
-    card.classList.remove("is-closing", "is-opening");
-    void card.offsetWidth; // reflow restarts the entrance cleanly
-    card.classList.add("is-opening");
-    window.FmCards?.open("resume");
-    setExpanded("true");
-    checkAvailability();
-    card.querySelector("[data-fm-resume-close]")?.focus({ preventScroll: true });
-  };
-
-  const close = () => {
-    setExpanded("false");
-    activeTrigger?.focus({ preventScroll: true });
-    if (card.hidden) return;
-    window.FmCards?.close("resume");
-    if (reduceMotion.matches) { finishClose(); return; }
-    card.classList.remove("is-opening");
-    card.classList.add("is-closing");
-    const onEnd = (event) => {
-      if (event.target !== card || event.animationName !== "fm-metro-app-close") return;
-      card.removeEventListener("animationend", onEnd);
-      finishClose();
-    };
-    card.addEventListener("animationend", onEnd);
-  };
-
-  card.querySelectorAll("[data-fm-resume-close]").forEach((b) => b.addEventListener("click", close));
+  // Shared card shell (cards.js) owns the turnstile choreography; this
+  // component supplies the rows and re-checks PDF availability on each open.
+  const picker = window.FmCards.create({
+    id: "resume",
+    node: card,
+    closeSelector: "[data-fm-resume-close]",
+    focusSelector: "[data-fm-resume-close]",
+    onOpen: checkAvailability,
+  });
 
   // Delegated so the launch button mounted later by dashboard.js still works.
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest("[data-fm-resume-open]");
-    if (trigger) { event.preventDefault(); open(trigger); }
-  });
-  document.addEventListener("fm-card-open", (event) => {
-    if (event.detail.id !== "resume" && !card.hidden) close();
-  });
-  reduceMotion.addEventListener?.("change", (event) => {
-    if (event.matches && card.classList.contains("is-closing")) finishClose();
+    if (trigger) { event.preventDefault(); picker.open(trigger); }
   });
 
-  window.FmResume = { open, close };
+  window.FmResume = { open: picker.open, close: picker.close };
 })();

@@ -3,12 +3,7 @@
   const list = document.querySelector("[data-fm-blog-list]");
   if (!list) return;
   const posts = Array.isArray(window.FmPosts) ? window.FmPosts : [];
-  const el = (tag, cls, text) => {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text != null) node.textContent = text;
-    return node;
-  };
+  const el = window.FmEl;
   if (posts.length === 0) {
     list.append(el("p", "fm-body-lg", "Nothing here yet — the first post is coming soon."));
     return;

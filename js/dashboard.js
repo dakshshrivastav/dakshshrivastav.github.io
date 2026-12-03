@@ -115,12 +115,7 @@ const bootDashboard = () => {
   const socialsEl = root.querySelector("[data-fm-socials]");
   const yearSelect = root.querySelector("[data-fm-year]");
 
-  const el = (tag, cls, text) => {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text != null) node.textContent = text;
-    return node;
-  };
+  const el = window.FmEl;
 
   // Re-trigger the settle-in rise on regions whose content just changed
   // (skeleton → data, year switch). Same reflow idiom as contact-form.js.
@@ -317,12 +312,13 @@ const bootDashboard = () => {
     }
   };
 
-  const showSkeleton = () => {
+  // Collapse the grid to a single full-width message (skeleton or fallback).
+  const chartMessage = (node) => {
     cellsEl.style.display = "block";
     monthsEl.style.display = "none";
-    cellsEl.replaceChildren();
-    cellsEl.append(el("div", "fm-skeleton fm-contrib__skeleton"));
+    cellsEl.replaceChildren(node);
   };
+  const showSkeleton = () => chartMessage(el("div", "fm-skeleton fm-contrib__skeleton"));
 
   // ---- network + cache ----
   const getJSON = async (url) => {
@@ -352,10 +348,7 @@ const bootDashboard = () => {
       ? contrib.contributions
       : contribsFromEvents(events);
     if (allContribs.length === 0) {
-      cellsEl.style.display = "block";
-      monthsEl.style.display = "none";
-      cellsEl.replaceChildren();
-      cellsEl.append(el("p", "fm-note", "Contribution graph unavailable — view it on GitHub."));
+      chartMessage(el("p", "fm-note", "Contribution graph unavailable — view it on GitHub."));
       totalEl.textContent = "—";
       yearSelect.replaceChildren();
       settle(chartEl);
@@ -383,17 +376,13 @@ const bootDashboard = () => {
     render(contrib, events, repos);
   };
 
-  // Cursor-following reveal highlight on the panels, via the shared FmReveal
-  // module (js/reveal.js, loaded first). Falls back to the kit's flat hover
-  // shift if the module is absent or motion/pointer gating excludes it.
-  const setupCursorGlow = () => {
-    window.FmReveal?.attachAll(".fm-dashboard__panels > .fm-panel", root);
-  };
-
   renderPosts();
   renderSocials();
   load();
-  setupCursorGlow();
+  // Cursor-following reveal highlight on the panels, via the shared FmReveal
+  // module (js/reveal.js, loaded first). Falls back to the kit's flat hover
+  // shift if the module is absent or motion/pointer gating excludes it.
+  window.FmReveal?.attachAll(".fm-dashboard__panels > .fm-panel", root);
 };
 
 // Mount after the page turnstile, not during it: .home's entrance animates a

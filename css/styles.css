@@ -8,71 +8,19 @@
 :root {
   color-scheme: light dark;
   box-sizing: border-box;
-  --strawberry-100: #ff8c82;
-  --strawberry-300: #ed5353;
-  --strawberry-500: #c6262e;
-  --strawberry-700: #a10705;
-  --strawberry-900: #7a0000;
-  --orange-100: #ffc27d;
-  --orange-300: #ffa154;
-  --orange-500: #f37329;
-  --orange-700: #cc3b02;
-  --orange-900: #a62100;
-  --banana-100: #fff394;
-  --banana-300: #ffe16b;
-  --banana-500: #f9c440;
-  --banana-700: #d48e15;
-  --banana-900: #ad5f00;
-  --lime-100: #d1ff82;
+  /* Folio palette, trimmed to the hues the site actually uses; the full
+     reference palette lives in docs/folio_metro_ui_component_kit.html. */
   --lime-300: #9bdb4d;
   --lime-500: #68b723;
   --lime-700: #3a9104;
   --lime-900: #206b00;
-  --mint-100: #89ffdd;
-  --mint-300: #43d6b5;
-  --mint-500: #28bca3;
-  --mint-700: #0e9a83;
-  --mint-900: #007367;
-  --blueberry-100: #8cd5ff;
   --blueberry-300: #64baff;
-  --blueberry-500: #3689e6;
   --blueberry-700: #0d52bf;
-  --blueberry-900: #002e99;
-  --grape-100: #e4c6fa;
-  --grape-300: #cd9ef7;
-  --grape-500: #a56de2;
-  --grape-700: #7239b3;
-  --grape-900: #452981;
-  --bubblegum-100: #fe9ab8;
-  --bubblegum-300: #f4679d;
-  --bubblegum-500: #de3e80;
-  --bubblegum-700: #bc245d;
-  --bubblegum-900: #910e38;
-  --latte-100: #efdfc4;
-  --latte-300: #e7c591;
-  --latte-500: #cfa25e;
-  --latte-700: #b6802e;
-  --latte-900: #804b00;
-  --cocoa-100: #a3907c;
-  --cocoa-300: #8a715e;
-  --cocoa-500: #715344;
-  --cocoa-700: #57392d;
-  --cocoa-900: #3d211b;
   --silver-100: #fafafa;
   --silver-300: #d4d4d4;
   --silver-500: #abacae;
-  --silver-700: #7e8087;
-  --silver-900: #555761;
-  --slate-100: #95a3ab;
-  --slate-300: #667885;
-  --slate-500: #485a6c;
-  --slate-700: #273445;
-  --slate-900: #0e141f;
   --black-100: #666666;
-  --black-300: #4d4d4d;
-  --black-500: #333333;
   --black-700: #1a1a1a;
-  --black-900: #000000;
 
   --bg: light-dark(#f1f2f4, #13141a);
   --surface: light-dark(#fff, #222);
@@ -361,7 +309,8 @@ button {
   align-items: center;
   gap: 8px;
 }
-.fm-section {
+.fm-section,
+.fm-dashboard {
   border-top: 1px solid var(--line);
   margin-top: 48px;
   padding-top: 24px;
@@ -555,12 +504,14 @@ button {
 }
 @media (hover: hover) and (pointer: fine) {
   .fm-input:hover,
-  .fm-textarea:hover {
+  .fm-textarea:hover,
+  .fm-select:hover {
     border-color: var(--muted);
   }
 }
 .fm-input:focus,
-.fm-textarea:focus {
+.fm-textarea:focus,
+.fm-select:focus {
   border-color: var(--blue);
   outline: 2px solid var(--blue);
   outline-offset: 2px;
@@ -604,16 +555,6 @@ button {
   transition:
     border-color 150ms var(--ease-out),
     background-color 150ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .fm-select:hover {
-    border-color: var(--muted);
-  }
-}
-.fm-select:focus {
-  border-color: var(--blue);
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
 }
 .fm-select:invalid {
   color: var(--muted);
@@ -720,9 +661,6 @@ button {
   background: var(--surface);
   color: var(--text);
   font-size: var(--text-sm);
-}
-.fm-app-form__status[hidden] {
-  display: none;
 }
 .fm-app-form__status[data-state="sending"] {
   border-left-color: var(--blue);
@@ -1085,11 +1023,6 @@ a.fm-tile {
   --contrib-3: light-dark(var(--lime-700), var(--lime-500));
   --contrib-4: light-dark(var(--lime-900), var(--lime-300));
 }
-.fm-dashboard {
-  border-top: 1px solid var(--line);
-  margin-top: 48px;
-  padding-top: 24px;
-}
 .fm-dashboard__panels {
   display: grid;
   gap: 16px;
@@ -1100,7 +1033,9 @@ a.fm-tile {
    the host: the host contains the fixed dashboard, and a transformed host
    would become its containing block and collapse it. */
 .fm-dashboard__panels > .fm-panel {
+  position: relative;
   transform-origin: center;
+  backface-visibility: hidden;
   /* Floaty, not snappy: the ease-in-out token's soft start and long tail read
      as a glide; the front-loaded ease-out token read as a flick. This rule's
      transition overrides .fm-panel's, so the kit's 180ms Metro hover glow
@@ -1109,17 +1044,13 @@ a.fm-tile {
     opacity 420ms var(--ease-in-out),
     transform 420ms var(--ease-in-out),
     border-color 180ms var(--ease-out);
+  /* Mounted by JS after the page entrance, so the panels deal themselves in
+     with the same Metro turnstile as the app cards, staggered 60ms. */
+  animation: fm-metro-app-open 500ms var(--ease-out) backwards;
 }
 [data-fm-card-obscure].is-receded .fm-dashboard__panels > .fm-panel {
   opacity: var(--disabled-opacity);
   transform: perspective(1100px) translateZ(-70px);
-}
-/* The dashboard is mounted by JS after the page entrance, so its panels deal
-   themselves in rather than riding the page turnstile. Kit panel-reveal
-   treatment: the same Metro turnstile as the app cards, staggered 60ms. */
-.fm-dashboard__panels > .fm-panel {
-  backface-visibility: hidden;
-  animation: fm-metro-app-open 500ms var(--ease-out) backwards;
 }
 .fm-dashboard__panels > .fm-panel:nth-child(2) {
   animation-delay: 60ms;
@@ -1185,9 +1116,6 @@ a.fm-tile {
    hover shift while the reveal is active. Tiles are filled squares with no
    hairline, so the default inset:0 rides the tile edge; their kit hover tint
    and value lift stay. */
-.fm-dashboard__panels > .fm-panel {
-  position: relative;
-}
 .fm-panel > .fm-reveal {
   inset: -1px;
 }
@@ -1371,7 +1299,7 @@ a.fm-tile {
 .fm-contrib__cell[data-level="2"] { background: var(--contrib-2); }
 .fm-contrib__cell[data-level="3"] { background: var(--contrib-3); }
 .fm-contrib__cell[data-level="4"] { background: var(--contrib-4); }
-.fm-contrib__cell[data-level="empty"] { background: transparent; }
+.fm-contrib__cell[data-level="empty"],
 .fm-contrib__cell[data-level="out"] { background: transparent; }
 
 /* Year selector */
@@ -1425,6 +1353,48 @@ a.fm-tile {
   animation: fm-dash-in 240ms var(--ease-out);
 }
 
+/* List rows — writing, socials and the blog index share one row chrome:
+   hairline separators, trimmed first/last edges, instant press feedback and
+   the same deal-in stagger. Layout and type stay per component below. */
+.fm-post,
+.fm-social,
+.fm-blog-post {
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 120ms var(--ease-out);
+  animation: fm-dash-in 320ms var(--ease-out) backwards;
+}
+.fm-post:first-child,
+.fm-social:first-child,
+.fm-blog-post:first-child {
+  padding-top: 0;
+}
+.fm-post:last-child,
+.fm-social:last-child,
+.fm-blog-post:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.fm-post:active,
+.fm-social:active,
+.fm-blog-post:active {
+  transform: scale(0.99);
+}
+.fm-post:nth-child(2),
+.fm-social:nth-child(2),
+.fm-blog-post:nth-child(2) {
+  animation-delay: 60ms;
+}
+.fm-post:nth-child(3),
+.fm-social:nth-child(3),
+.fm-blog-post:nth-child(3) {
+  animation-delay: 120ms;
+}
+.fm-post:nth-child(4) {
+  animation-delay: 180ms;
+}
+
 /* Writing */
 .fm-posts {
   display: grid;
@@ -1435,30 +1405,6 @@ a.fm-tile {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--text);
-  text-decoration: none;
-  transition: transform 120ms var(--ease-out);
-  animation: fm-dash-in 320ms var(--ease-out) backwards;
-}
-.fm-post:nth-child(2) {
-  animation-delay: 60ms;
-}
-.fm-post:nth-child(3) {
-  animation-delay: 120ms;
-}
-.fm-post:nth-child(4) {
-  animation-delay: 180ms;
-}
-.fm-post:first-child {
-  padding-top: 0;
-}
-.fm-post:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.fm-post:active {
-  transform: scale(0.99);
 }
 .fm-post__title {
   color: var(--text);
@@ -1487,27 +1433,6 @@ a.fm-tile {
   align-items: center;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--text);
-  text-decoration: none;
-  transition: transform 120ms var(--ease-out);
-  animation: fm-dash-in 320ms var(--ease-out) backwards;
-}
-.fm-social:nth-child(2) {
-  animation-delay: 60ms;
-}
-.fm-social:nth-child(3) {
-  animation-delay: 120ms;
-}
-.fm-social:first-child {
-  padding-top: 0;
-}
-.fm-social:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.fm-social:active {
-  transform: scale(0.99);
 }
 .fm-social__icon {
   display: inline-flex;
@@ -1552,27 +1477,6 @@ a.fm-tile {
   display: grid;
   gap: 6px;
   padding: 16px 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--text);
-  text-decoration: none;
-  transition: transform 120ms var(--ease-out);
-  animation: fm-dash-in 320ms var(--ease-out) backwards;
-}
-.fm-blog-post:first-child {
-  padding-top: 0;
-}
-.fm-blog-post:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.fm-blog-post:nth-child(2) {
-  animation-delay: 60ms;
-}
-.fm-blog-post:nth-child(3) {
-  animation-delay: 120ms;
-}
-.fm-blog-post:active {
-  transform: scale(0.99);
 }
 .fm-blog-post__title {
   color: var(--text);
