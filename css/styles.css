@@ -883,6 +883,16 @@ button {
   pointer-events: none;
 }
 
+/* Theme crossfade: View Transitions snapshots the page either side of the
+   scheme flip and crossfades them on the compositor (opacity only). Floaty
+   timing to match the ambient family; theme-control.js drives it and falls
+   back to an instant flip where unsupported or under reduced motion. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-in-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1138,37 +1148,31 @@ a.fm-tile {
     border-color: color-mix(in srgb, var(--line) 55%, var(--blue));
   }
 }
-/* Cursor-following border reveal — the Metro/Fluent "reveal highlight": the
-   hairline lights up only near the pointer, not the whole border at once.
-   dashboard.js enables it on fine pointers with motion allowed; reduced motion
-   and touch keep the flat hover shift above. Compositor only: the blob rides
-   the border by transform and the ring fades by opacity. The blob's transform
-   is set directly on its own overlay, never as CSS vars on the panel, so the
-   heatmap cells don't recalc on every pointer move. */
-.fm-dashboard.has-cursor-glow .fm-panel:hover {
-  border-color: var(--line);
-}
-.fm-dashboard__panels > .fm-panel {
-  position: relative;
-}
-.fm-panel__glow {
+/* Cursor-following reveal highlight — the Metro/Fluent "reveal highlight": the
+   edge lights up only near the pointer, not all at once. js/reveal.js enables
+   it on fine pointers with motion allowed; reduced motion and touch keep the
+   components' flat hover treatments. Compositor only: the blob rides the edge
+   by transform and the ring fades by opacity. The blob's transform is set
+   directly on its own overlay, never as CSS vars on the host, so dense children
+   (the heatmap cells) don't recalc on every pointer move. */
+.fm-reveal {
   position: absolute;
-  inset: -1px;
+  inset: 0;
   padding: 1px;
   overflow: hidden;
   pointer-events: none;
   opacity: 0;
   transition: opacity 180ms var(--ease-out);
-  /* Show only the 1px border ring: exclude the content-box from the full box. */
+  /* Show only the 1px edge ring: exclude the content-box from the full box. */
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
 }
-.fm-panel__glow.is-lit {
+.fm-reveal.is-lit {
   opacity: 1;
 }
-.fm-panel__glow-blob {
+.fm-reveal__blob {
   position: absolute;
   top: 0;
   left: 0;
@@ -1176,6 +1180,52 @@ a.fm-tile {
   height: 220px;
   background: radial-gradient(circle, color-mix(in srgb, var(--blue) 60%, transparent) 0%, transparent 70%);
   will-change: transform;
+}
+/* Panels: ride the 1px hairline itself (cover the border) and drop the uniform
+   hover shift while the reveal is active. Tiles are filled squares with no
+   hairline, so the default inset:0 rides the tile edge; their kit hover tint
+   and value lift stay. */
+.fm-dashboard__panels > .fm-panel {
+  position: relative;
+}
+.fm-panel > .fm-reveal {
+  inset: -1px;
+}
+.fm-panel.fm-reveal-host:hover {
+  border-color: var(--line);
+}
+/* Surface reveal: the hover tint's brightness rides the pointer too — a soft
+   accent wash brightens the tile near the cursor instead of tinting the whole
+   face at once. Same compositor-only blob mechanism, unmasked (full face).
+   z-index:-1 inside the tile's isolated context keeps it above the tile
+   background but below the label/value, so the numbers stay crisp. */
+.fm-reveal-surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out);
+}
+.fm-reveal-surface.is-lit {
+  opacity: 1;
+}
+.fm-reveal-surface__blob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--blue) 18%, transparent) 0%, transparent 70%);
+  will-change: transform;
+}
+.fm-tile.fm-reveal-host {
+  isolation: isolate;
+}
+/* Reveal-active tiles drop the uniform hover tint; the spotlight carries it. */
+.fm-tile.fm-reveal-host:hover {
+  background: var(--tile);
 }
 .fm-panel__head {
   display: flex;

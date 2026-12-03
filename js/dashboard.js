@@ -383,38 +383,11 @@ const bootDashboard = () => {
     render(contrib, events, repos);
   };
 
-  // Cursor-following border reveal (Metro/Fluent reveal highlight). Fine
-  // pointers only; reduced motion keeps the kit's flat hover shift. The blob
-  // moves by transform (compositor) and the ring fades by opacity — no CSS vars
-  // on the panel, so the heatmap cells never recalc per pointer move.
+  // Cursor-following reveal highlight on the panels, via the shared FmReveal
+  // module (js/reveal.js, loaded first). Falls back to the kit's flat hover
+  // shift if the module is absent or motion/pointer gating excludes it.
   const setupCursorGlow = () => {
-    const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (!fine.matches || reduce.matches) return;
-    root.classList.add("has-cursor-glow");
-    root.querySelectorAll(".fm-dashboard__panels > .fm-panel").forEach((panel) => {
-      const glow = document.createElement("span");
-      glow.className = "fm-panel__glow";
-      glow.setAttribute("aria-hidden", "true");
-      const blob = document.createElement("span");
-      blob.className = "fm-panel__glow-blob";
-      glow.append(blob);
-      panel.append(glow);
-      const move = (event) => {
-        if (reduce.matches) return;
-        const rect = panel.getBoundingClientRect();
-        const x = event.clientX - rect.left - 110;
-        const y = event.clientY - rect.top - 110;
-        blob.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      };
-      panel.addEventListener("pointerenter", (event) => {
-        if (reduce.matches) return;
-        glow.classList.add("is-lit");
-        move(event);
-      });
-      panel.addEventListener("pointermove", move);
-      panel.addEventListener("pointerleave", () => glow.classList.remove("is-lit"));
-    });
+    window.FmReveal?.attachAll(".fm-dashboard__panels > .fm-panel", root);
   };
 
   renderPosts();
