@@ -18,15 +18,21 @@
   const inline = window.matchMedia("(max-width: 1099.98px)");
 
   const fileFor = (slug) => `resumes/daksh-shrivastav-${slug}.html`;
-  // yes / no / unknown — fetch() to file:// is blocked, so a rejected check
-  // must not read as "missing".
-  const headState = async (href) => {
-    try { return (await fetch(href, { method: "HEAD" })).ok ? "yes" : "no"; }
-    catch { return "unknown"; }
+  const pdfFor = (slug) => `resumes/daksh-shrivastav-${slug}.pdf`;
+  // Single GET: distinguishes a definite 404 ("missing"), fetchable HTML
+  // ("html"), and blocked/file:// requests ("opaque" — fall back to plain src).
+  const fetchResume = async (href) => {
+    try {
+      const res = await fetch(href);
+      if (!res.ok) return { state: "missing" };
+      return { state: "html", text: await res.text() };
+    } catch {
+      return { state: "opaque" };
+    }
   };
 
   const PAPER_CSS = `<style>
-    html { overscroll-behavior: contain; touch-action: none; }
+    html { overscroll-behavior: contain; touch-action: none; overflow: hidden !important; }
     html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; min-width: 0 !important; display: block !important; }
     .a4-container { box-shadow: none !important; }
     @media (max-width: 520px) {
@@ -35,27 +41,6 @@
       .left-col { border-right: 0 !important; padding-right: 0 !important; }
     }
   </style>`;
-  // Wheel/drag/keys inside the paper must drive the parent's translate (events
-  // don't cross frame boundaries). srcdoc is same-origin, so forward them;
-  // links inside the résumé stay clickable.
-  const PAPER_JS = `<script>
-    (function () {
-      var p = window.parent, drag = null;
-      window.addEventListener("wheel", function (e) {
-        e.preventDefault();
-        if (p.__fmPaperWheel) p.__fmPaperWheel(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY);
-      }, { passive: false });
-      window.addEventListener("pointerdown", function (e) { drag = { y: e.clientY }; });
-      window.addEventListener("pointermove", function (e) {
-        if (drag && p.__fmPaperDrag) { p.__fmPaperDrag(e.clientY - drag.y); drag.y = e.clientY; }
-      });
-      window.addEventListener("pointerup", function () { drag = null; });
-      window.addEventListener("pointercancel", function () { drag = null; });
-      window.addEventListener("keydown", function (e) {
-        if (p.__fmPaperKey) p.__fmPaperKey(e);
-      });
-    })();
-  <\/script>`;
 
   const TEMPLATE = `
     <div class="fm-app-form fm-resume-view" id="resume-view" role="dialog" aria-label="Résumé" hidden>
@@ -77,10 +62,13 @@
   const A4_H = 1123; // 297mm @96dpi
   const NARROW = 520;
   const scroll = { t: 0, max: 0 };
+  const wiredWindows = new WeakSet();
   let frame = null;
   let observer = null;
+  let layoutRaf = 0;
 
   const cleanup = () => {
+    if (layoutRaf) { cancelAnimationFrame(layoutRaf); layoutRaf = 0; }
     observer?.disconnect();
     observer = null;
     sheet.style.transform = "";
@@ -94,31 +82,12 @@
     id: "resume-view",
     area: "left",
     node: card,
-    closeSelector: "[data-fm-view-close]",
     focusSelector: "[data-fm-view-sheet]",
     closeAnimation: "fm-paper-out",
     onClose: cleanup,
     // Inline: the sheet unfolds right below the picker card it came from.
     inlineAnchor: (trigger) => trigger?.closest(".fm-app-form") || document.getElementById("resume-picker"),
   });
-
-  const loadFrame = async (targetFrame, href) => {
-    try {
-      const res = await fetch(href);
-      if (!res.ok) throw new Error("missing");
-      let text = await res.text();
-      const base = href.slice(0, href.lastIndexOf("/") + 1);
-      const inject = `<base href="${base}">${PAPER_CSS}${PAPER_JS}`;
-      text = /<head[^>]*>/i.test(text) ? text.replace(/<head[^>]*>/i, (m) => m + inject) : inject + text;
-      targetFrame.srcdoc = text;
-      targetFrame.style.pointerEvents = "";
-    } catch {
-      targetFrame.src = href;
-      // Opaque frame: gestures can't be forwarded, so let them fall through
-      // to the window (résumé links stay live in the srcdoc mode above).
-      targetFrame.style.pointerEvents = "none";
-    }
-  };
 
   const paint = () => {
     // Split: the whole paper (border included) moves, clipped only by the
@@ -145,28 +114,67 @@
     else if (e.key === "Home") { e.preventDefault(); setT(0); }
     else if (e.key === "End") { e.preventDefault(); setT(-scroll.max); }
   };
-  // Hooks for the in-paper forwarding script (same-origin srcdoc): events
-  // inside the iframe don't cross the frame boundary.
-  window.__fmPaperWheel = (dy) => setT(scroll.t - dy);
-  window.__fmPaperDrag = (dy) => setT(scroll.t + dy);
-  window.__fmPaperKey = handleKey;
+
+  // Forward wheel/drag/keys from same-origin srcdoc windows directly without
+  // injecting inline scripts or polluting window globals; links stay clickable.
+  const wireFrameInput = (targetFrame) => {
+    let cw = null;
+    try { cw = targetFrame.contentWindow; void cw?.document; } catch { return; }
+    if (!cw || wiredWindows.has(cw)) return;
+    wiredWindows.add(cw);
+    let innerDrag = null;
+    cw.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      setT(scroll.t - (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY));
+    }, { passive: false });
+    cw.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      innerDrag = { y: e.screenY, t: scroll.t };
+    });
+    cw.addEventListener("pointermove", (e) => {
+      if (!innerDrag) return;
+      if (e.pointerType === "mouse" && (e.buttons & 1) === 0) { innerDrag = null; return; }
+      setT(innerDrag.t + (e.screenY - innerDrag.y));
+    });
+    const endInnerDrag = () => { innerDrag = null; };
+    cw.addEventListener("pointerup", endInnerDrag);
+    cw.addEventListener("pointercancel", endInnerDrag);
+    cw.addEventListener("blur", endInnerDrag);
+    cw.addEventListener("keydown", handleKey);
+  };
 
   const layout = () => {
     const w = sheet.clientWidth;
     if (!w || !frame || card.hidden) return;
+    let doc = null;
+    try { doc = frame.contentDocument; } catch { /* opaque */ }
     if (w < NARROW) {
       // Stacked fluid layout: measure the document, no zoom.
       frame.style.zoom = "";
+      if (doc?.documentElement) doc.documentElement.style.zoom = "";
       frame.style.width = "100%";
       let dh = 0;
-      try { dh = frame.contentDocument?.documentElement.scrollHeight || 0; } catch { /* opaque */ }
+      if (doc?.documentElement) {
+        frame.style.height = "1px";
+        dh = doc.documentElement.scrollHeight || 0;
+      }
       frame.style.height = dh ? `${dh}px` : "";
     } else {
-      // Authored A4 canvas, zoomed uniformly to the paper width: proportion
-      // preserved, crisp (zoom re-lays-out, unlike transform scaling).
-      frame.style.width = `${A4_W}px`;
-      frame.style.height = `${A4_H}px`;
-      frame.style.zoom = `${w / A4_W}`;
+      // Authored A4 canvas, zoomed uniformly to the paper width. Apply zoom
+      // inside the same-origin document so the iframe box itself has real
+      // scaled dimensions across Chromium, Firefox and Safari; fall back to
+      // element zoom only for opaque file:// frames.
+      const scale = w / A4_W;
+      if (doc?.documentElement) {
+        frame.style.zoom = "";
+        frame.style.width = `${w}px`;
+        frame.style.height = `${Math.round(A4_H * scale)}px`;
+        doc.documentElement.style.zoom = `${scale}`;
+      } else {
+        frame.style.width = `${A4_W}px`;
+        frame.style.height = `${A4_H}px`;
+        frame.style.zoom = `${scale}`;
+      }
     }
     const paperH = frame.getBoundingClientRect().height;
     const restTop = card.getBoundingClientRect().top;
@@ -177,6 +185,14 @@
     setT(scroll.t);
   };
 
+  const scheduleLayout = () => {
+    if (card.hidden || layoutRaf) return;
+    layoutRaf = requestAnimationFrame(() => {
+      layoutRaf = 0;
+      layout();
+    });
+  };
+
   card.addEventListener("wheel", (e) => {
     e.preventDefault();
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
@@ -184,6 +200,7 @@
   }, { passive: false });
   let drag = null;
   sheet.addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     drag = { y: e.clientY, t: scroll.t };
     sheet.setPointerCapture(e.pointerId);
   });
@@ -194,7 +211,7 @@
   sheet.addEventListener("pointerup", endDrag);
   sheet.addEventListener("pointercancel", endDrag);
   sheet.addEventListener("keydown", handleKey);
-  window.addEventListener("resize", layout);
+  window.addEventListener("resize", scheduleLayout, { passive: true });
 
   // Closing the right-hand picker (via [×] or another right card opening)
   // must also close the chrome-free paper so it is never stranded.
@@ -203,7 +220,7 @@
   });
 
   let seq = 0;
-  const openView = async (variant, trigger, { onStatus } = {}) => {
+  const openView = async (variant, trigger) => {
     const gen = ++seq;
     cleanup();
     card.setAttribute("aria-label", `${variant.role} résumé`);
@@ -212,26 +229,39 @@
     shell.open(trigger);
 
     const href = fileFor(variant.slug);
-    onStatus?.("loading", href);
-    if ((await headState(href)) === "no") {
-      if (gen !== seq) return;
-      sheet.append(el("p", "fm-note fm-resume-view__note", `Add ${href} to preview and download this résumé.`));
-      onStatus?.("missing", href);
+    const result = await fetchResume(href);
+    if (gen !== seq) return; // a newer row took the sheet
+    if (result.state === "missing") {
+      sheet.append(el("p", "fm-note fm-resume-view__note", `Add ${href} to preview this résumé.`));
       return;
     }
-    if (gen !== seq) return; // a newer row took the sheet
+
     frame = el("iframe", "fm-resume-view__frame");
     frame.title = `${variant.role} résumé`;
     sheet.append(frame);
-    observer = new ResizeObserver(layout);
+    observer = new ResizeObserver(scheduleLayout);
     observer.observe(sheet);
-    frame.addEventListener("load", layout);
-    onStatus?.("available", href);
-    layout();
-    await loadFrame(frame, href);
-    if (gen !== seq) return;
+    frame.addEventListener("load", () => {
+      if (gen !== seq) return;
+      wireFrameInput(frame);
+      layout();
+    });
+    if (result.state === "html") {
+      const base = href.slice(0, href.lastIndexOf("/") + 1);
+      const inject = `<base href="${base}">${PAPER_CSS}`;
+      const text = /<head[^>]*>/i.test(result.text)
+        ? result.text.replace(/<head[^>]*>/i, (m) => m + inject)
+        : inject + result.text;
+      frame.srcdoc = text;
+      frame.style.pointerEvents = "";
+    } else {
+      frame.src = href;
+      // Opaque frame: gestures can't be forwarded, so let them fall through
+      // to the window (résumé links stay live in the srcdoc mode above).
+      frame.style.pointerEvents = "none";
+    }
     layout();
   };
 
-  window.FmResumeView = { open: openView, close: shell.close, fileFor };
+  window.FmResumeView = { open: openView, close: shell.close, fileFor, pdfFor };
 })();

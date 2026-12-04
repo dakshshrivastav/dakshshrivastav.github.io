@@ -12,10 +12,23 @@ window.FmReveal = (() => {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const EDGE_HALF = 110;   // half the 220px edge blob
   const FACE_HALF = 150;   // half the 300px surface blob
+  const invalidators = new Set();
+  let geometryBound = false;
+
+  // Invalidate cached host rects on scroll/resize so pointermove never forces
+  // synchronous layout reads during normal hover motion.
+  const invalidateRects = () => { invalidators.forEach((fn) => fn()); };
+  const bindGeometry = () => {
+    if (geometryBound) return;
+    geometryBound = true;
+    window.addEventListener("scroll", invalidateRects, { capture: true, passive: true });
+    window.addEventListener("resize", invalidateRects, { passive: true });
+  };
 
   const attach = (host, { surface = false } = {}) => {
     if (!fine.matches || reduce.matches) return;
     if (host.querySelector(":scope > .fm-reveal")) return; // already enhanced
+    bindGeometry();
     host.classList.add("fm-reveal-host");
 
     const glow = document.createElement("span");
@@ -38,13 +51,25 @@ window.FmReveal = (() => {
       host.append(face);
     }
 
-    const move = (event) => {
+    let rect = null;
+    let raf = 0;
+    let px = 0;
+    let py = 0;
+    const clearRect = () => { rect = null; };
+    const paint = () => {
+      raf = 0;
       if (reduce.matches) return;
-      const rect = host.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
+      if (!rect) rect = host.getBoundingClientRect();
+      const x = px - rect.left;
+      const y = py - rect.top;
       blob.style.transform = `translate3d(${x - EDGE_HALF}px, ${y - EDGE_HALF}px, 0)`;
       if (faceBlob) faceBlob.style.transform = `translate3d(${x - FACE_HALF}px, ${y - FACE_HALF}px, 0)`;
+    };
+    const move = (event) => {
+      if (reduce.matches) return;
+      px = event.clientX;
+      py = event.clientY;
+      if (!raf) raf = requestAnimationFrame(paint);
     };
     const lit = (on) => {
       glow.classList.toggle("is-lit", on);
@@ -52,11 +77,21 @@ window.FmReveal = (() => {
     };
     host.addEventListener("pointerenter", (event) => {
       if (reduce.matches) return;
+      rect = host.getBoundingClientRect();
+      invalidators.add(clearRect);
       lit(true);
-      move(event);
+      px = event.clientX;
+      py = event.clientY;
+      if (raf) cancelAnimationFrame(raf);
+      paint();
     });
-    host.addEventListener("pointermove", move);
-    host.addEventListener("pointerleave", () => lit(false));
+    host.addEventListener("pointermove", move, { passive: true });
+    host.addEventListener("pointerleave", () => {
+      invalidators.delete(clearRect);
+      rect = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      lit(false);
+    });
   };
 
   const attachAll = (selector, scope = document, opts) => {
@@ -68,5 +103,6 @@ window.FmReveal = (() => {
 })();
 
 // Static tiles (home portfolios, software links) enhance on load, with the
-// surface spotlight; dashboard.js attaches its panels (edge only) after mount.
-window.FmReveal.attachAll(".fm-tile", document, { surface: true });
+// surface spotlight; résumé picker tiles use a simpler flat hover treatment,
+// and dashboard.js attaches its panels (edge only) after mount.
+window.FmReveal.attachAll(".fm-tile:not(.fm-resume__item)", document, { surface: true });

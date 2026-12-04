@@ -1,5 +1,5 @@
 // Modular contact form component.
-// no backend yet LMAOOOO — submit shows a preview status, no network request.
+// UI-only for now — submit shows a preview status, no network request.
 //
 // One source of truth for the markup. It mounts into any [data-fm-contact-host]
 // and can be opened independently on any page via:

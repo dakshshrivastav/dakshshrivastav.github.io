@@ -237,6 +237,7 @@ button,
   inset: 0;
   z-index: -1;
   overflow: hidden;
+  contain: strict;
   pointer-events: none;
   opacity: 1;
   /* Ambient layer motion is floaty (ease-in-out), like the orb colour morph —
@@ -644,6 +645,7 @@ button,
   margin: 0;
 }
 .fm-app-form {
+  position: relative;
   display: grid;
   gap: 24px;
   margin-top: 16px;
@@ -1227,6 +1229,8 @@ a.fm-tile {
   width: 220px;
   height: 220px;
   background: radial-gradient(circle, color-mix(in srgb, var(--blue) 60%, transparent) 0%, transparent 70%);
+}
+.fm-reveal.is-lit .fm-reveal__blob {
   will-change: transform;
 }
 /* Panels: ride the 1px hairline itself (cover the border) and drop the uniform
@@ -1263,6 +1267,8 @@ a.fm-tile {
   width: 300px;
   height: 300px;
   background: radial-gradient(circle, color-mix(in srgb, var(--blue) 18%, transparent) 0%, transparent 70%);
+}
+.fm-reveal-surface.is-lit .fm-reveal-surface__blob {
   will-change: transform;
 }
 .fm-tile.fm-reveal-host {
@@ -1434,6 +1440,7 @@ a.fm-tile {
   grid-auto-flow: column;
   grid-template-rows: repeat(7, auto);
   gap: 2px;
+  contain: layout style;
 }
 .fm-contrib__cell {
   width: 100%;
@@ -1707,8 +1714,30 @@ a.fm-tile {
   background: var(--tile);
   gap: 0;
 }
+.fm-resume.is-expanded.is-morphing {
+  background: var(--surface);
+}
+.fm-resume.is-morphing {
+  overflow: hidden;
+}
+.fm-resume.is-morphing .fm-resume__list,
+.fm-resume.is-morphing .fm-resume__detail {
+  overflow: hidden;
+}
 .fm-resume [hidden] {
   display: none;
+}
+.fm-resume__morph {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--tile);
+  transform-origin: top left;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+.fm-resume__morph.is-collapsing {
+  z-index: 3;
 }
 .fm-resume__list {
   display: grid;
@@ -1722,14 +1751,24 @@ a.fm-tile {
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
-  border: 0;
+  border: 1px solid transparent;
   padding: 16px;
   text-align: left;
-  transform-origin: top left;
+  transition:
+    transform 110ms var(--ease-out),
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .fm-resume__item:hover .fm-resume__role {
-    color: var(--blue);
+  .fm-resume__item.fm-tile:hover {
+    background: light-dark(
+      color-mix(in srgb, var(--tile) 65%, #fff),
+      color-mix(in srgb, var(--tile) 95%, #fff)
+    );
+    border-color: light-dark(var(--line), rgb(255 255 255 / 0.16));
+  }
+  .fm-resume__item:hover .fm-resume__arrow {
+    color: var(--text);
   }
 }
 .fm-resume__copy {
@@ -1740,7 +1779,6 @@ a.fm-tile {
 }
 .fm-resume__role {
   font-size: var(--text-md);
-  transition: color 150ms var(--ease-out);
 }
 .fm-resume__tags {
   display: flex;
@@ -1750,6 +1788,7 @@ a.fm-tile {
 .fm-resume__arrow {
   flex: 0 0 auto;
   color: var(--muted);
+  transition: color 150ms var(--ease-out);
 }
 .fm-resume__note {
   margin: 0;
@@ -1757,10 +1796,12 @@ a.fm-tile {
 
 /* Expanded role workspace inside #resume-picker */
 .fm-resume__detail {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 16px;
   min-height: 0;
-  transform-origin: top left;
+  overflow-x: clip;
   backface-visibility: hidden;
 }
 .fm-resume__detail-bar {
@@ -1839,12 +1880,14 @@ a.fm-tile {
 @media (min-width: 1100px) {
   .fm-resume {
     grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
   }
   .fm-resume.is-expanded {
     grid-template-rows: minmax(0, 1fr);
   }
   .fm-resume__list,
   .fm-resume__detail {
+    overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
     min-height: 0;

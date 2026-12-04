@@ -20,6 +20,7 @@
 
   const TEMPLATE = `
     <div class="fm-app-form fm-resume" id="resume-picker" role="dialog" aria-labelledby="resume-title" hidden>
+      <span class="fm-resume__morph" data-fm-resume-morph aria-hidden="true" hidden></span>
       <div class="fm-app-form__head" data-fm-resume-head>
         <div>
           <h3 class="fm-app-form__title" id="resume-title">Choose a résumé</h3>
@@ -77,6 +78,7 @@
   `;
   host.insertAdjacentHTML("beforeend", TEMPLATE);
   const card = host.querySelector(".fm-resume");
+  const morph = card.querySelector("[data-fm-resume-morph]");
   const head = card.querySelector("[data-fm-resume-head]");
   const list = card.querySelector("[data-fm-resume-list]");
   const note = card.querySelector("[data-fm-resume-note]");
@@ -97,8 +99,16 @@
   let activeVariant = null;
   let activeTile = null;
   let closingPicker = false;
-  let flipGen = 0;
-  let cancelFlip = null;
+  let morphGen = 0;
+  let cancelMorph = null;
+  let pdfSeq = 0;
+
+  // HEAD-check the static PDF used by Download / Open in new tab; file://
+  // blocks fetch(), so a rejected check stays optimistic rather than missing.
+  const pdfState = async (href) => {
+    try { return (await fetch(href, { method: "HEAD" })).ok ? "available" : "missing"; }
+    catch { return "unknown"; }
+  };
 
   const resetContact = () => {
     contactForm.reset();
@@ -112,93 +122,130 @@
     actionsEl.hidden = missing;
     missingEl.hidden = !missing;
     if (missing) {
-      missingEl.textContent = `Add ${href} to preview and download this résumé.`;
+      missingEl.textContent = `Add ${href} to download or open this résumé as a PDF.`;
     } else {
       dlEl.href = href;
+      dlEl.download = href.slice(href.lastIndexOf("/") + 1);
       tabEl.href = href;
     }
   };
 
-  const runFlip = (target, fromRect, duration, easing, extraZ = false) => {
-    cancelFlip?.();
-    cancelFlip = null;
-    if (reduceMotion.matches || !fromRect || !fromRect.width || !fromRect.height) return;
-    const toRect = target.getBoundingClientRect();
-    if (!toRect.width || !toRect.height) return;
+  const paddingBox = (node) => {
+    const r = node.getBoundingClientRect();
+    return {
+      left: r.left + node.clientLeft,
+      top: r.top + node.clientTop,
+      width: node.clientWidth,
+      height: node.clientHeight,
+    };
+  };
+
+  // FLIP a pure flat --tile surface instead of scaling the detail or tile
+  // directly, so neither the detail content nor the button text/tags distort
+  // and no scrollbars flash mid-transition.
+  const runMorph = ({ fromRect, toRect, duration, easing, collapsing = false }) => {
+    cancelMorph?.();
+    cancelMorph = null;
+    if (reduceMotion.matches || !fromRect || !toRect || !fromRect.width || !fromRect.height || !toRect.width || !toRect.height) return;
+    const pad = paddingBox(card);
     const dx = fromRect.left - toRect.left;
     const dy = fromRect.top - toRect.top;
     const sx = fromRect.width / toRect.width;
     const sy = fromRect.height / toRect.height;
-    const gen = ++flipGen;
+    const gen = ++morphGen;
 
-    if (extraZ) target.style.zIndex = "2";
-    target.style.transition = "none";
-    target.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
-    void target.offsetWidth;
-    target.style.transition = `transform ${duration}ms ${easing}`;
-    target.style.transform = "";
+    card.classList.add("is-morphing");
+    morph.classList.toggle("is-collapsing", collapsing);
+    morph.style.transition = "none";
+    morph.style.left = `${toRect.left - pad.left}px`;
+    morph.style.top = `${toRect.top - pad.top}px`;
+    morph.style.width = `${toRect.width}px`;
+    morph.style.height = `${toRect.height}px`;
+    morph.style.opacity = "1";
+    morph.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+    morph.hidden = false;
+    void morph.offsetWidth;
+
+    if (collapsing) {
+      const fadeDelay = Math.round(duration * 0.55);
+      const fadeDur = duration - fadeDelay;
+      morph.style.transition = `transform ${duration}ms ${easing}, opacity ${fadeDur}ms ${easing} ${fadeDelay}ms`;
+      morph.style.opacity = "0";
+    } else {
+      morph.style.transition = `transform ${duration}ms ${easing}`;
+    }
+    morph.style.transform = "";
 
     const clean = () => {
-      target.removeEventListener("transitionend", onEnd);
+      morph.removeEventListener("transitionend", onEnd);
       window.clearTimeout(timer);
-      target.style.transition = "";
-      target.style.transform = "";
-      if (extraZ) target.style.zIndex = "";
-      if (gen === flipGen) cancelFlip = null;
+      morph.hidden = true;
+      morph.classList.remove("is-collapsing");
+      morph.style.transition = "";
+      morph.style.transform = "";
+      morph.style.opacity = "";
+      morph.style.left = "";
+      morph.style.top = "";
+      morph.style.width = "";
+      morph.style.height = "";
+      card.classList.remove("is-morphing");
+      if (gen === morphGen) cancelMorph = null;
     };
     const onEnd = (e) => {
-      if (e && (e.target !== target || e.propertyName !== "transform")) return;
+      if (e && (e.target !== morph || e.propertyName !== "transform")) return;
       clean();
     };
     const timer = window.setTimeout(clean, duration + 120);
-    target.addEventListener("transitionend", onEnd);
-    cancelFlip = clean;
+    morph.addEventListener("transitionend", onEnd);
+    cancelMorph = clean;
   };
 
   const expand = (variant, tile) => {
-    cancelFlip?.();
-    cancelFlip = null;
+    cancelMorph?.();
+    cancelMorph = null;
     const fromRect = tile.getBoundingClientRect();
-    const href = window.FmResumeView?.fileFor
-      ? window.FmResumeView.fileFor(variant.slug)
-      : `resumes/daksh-shrivastav-${variant.slug}.html`;
+    const pdfHref = window.FmResumeView?.pdfFor
+      ? window.FmResumeView.pdfFor(variant.slug)
+      : `resumes/daksh-shrivastav-${variant.slug}.pdf`;
+    const checkGen = ++pdfSeq;
 
     activeVariant = variant;
     activeTile = tile;
     roleEl.textContent = variant.role;
     focusEl.textContent = variant.focus;
-    tagsEl.replaceChildren();
-    for (const t of variant.tags) tagsEl.append(el("span", "fm-tag", t));
-    applyAvailability("loading", href);
+    const tagsFrag = document.createDocumentFragment();
+    for (const t of variant.tags) tagsFrag.append(el("span", "fm-tag", t));
+    tagsEl.replaceChildren(tagsFrag);
+    applyAvailability("loading", pdfHref);
     resetContact();
 
     head.hidden = true;
     list.hidden = true;
     note.hidden = true;
     detail.hidden = false;
+    detail.scrollTop = 0;
     card.classList.add("is-expanded");
 
     detail.classList.remove("is-detail-opening");
     if (!reduceMotion.matches) {
-      runFlip(detail, fromRect, 320, "var(--ease-out)");
+      runMorph({ fromRect, toRect: paddingBox(card), duration: 320, easing: "var(--ease-out)" });
       void detail.offsetWidth;
       detail.classList.add("is-detail-opening");
     }
 
-    window.FmResumeView?.open(variant, tile, {
-      onStatus: (state, resolvedHref) => {
-        if (activeVariant !== variant) return;
-        applyAvailability(state, resolvedHref);
-      },
+    window.FmResumeView?.open(variant, tile);
+    pdfState(pdfHref).then((state) => {
+      if (checkGen !== pdfSeq || activeVariant !== variant) return;
+      applyAvailability(state, pdfHref);
     });
     backBtn.focus({ preventScroll: true });
   };
 
   const collapse = ({ closePaper = true, animate = true, restoreFocus = true } = {}) => {
     if (!activeVariant) return;
-    cancelFlip?.();
-    cancelFlip = null;
-    const fromRect = animate ? detail.getBoundingClientRect() : null;
+    cancelMorph?.();
+    cancelMorph = null;
+    const fromRect = animate ? paddingBox(card) : null;
     const tile = activeTile;
 
     activeVariant = null;
@@ -213,10 +260,13 @@
 
     if (closePaper) window.FmResumeView?.close();
     if (restoreFocus) tile?.focus({ preventScroll: true });
-    if (animate && tile) runFlip(tile, fromRect, 260, "var(--ease-in-out)", true);
+    if (animate && tile) {
+      runMorph({ fromRect, toRect: tile.getBoundingClientRect(), duration: 260, easing: "var(--ease-in-out)", collapsing: true });
+    }
   };
 
   // One wide Metro tile button per variant.
+  const listFrag = document.createDocumentFragment();
   VARIANTS.forEach((v) => {
     const item = el("button", "fm-tile fm-resume__item");
     item.type = "button";
@@ -231,8 +281,9 @@
     arrow.setAttribute("aria-hidden", "true");
     item.append(copy, arrow);
     item.addEventListener("click", () => expand(v, item));
-    list.append(item);
+    listFrag.append(item);
   });
+  list.append(listFrag);
 
   backBtn.addEventListener("click", () => collapse({ closePaper: true, animate: true, restoreFocus: true }));
 

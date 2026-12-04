@@ -92,39 +92,47 @@
       }
       const before = movers.map((m) => m.getBoundingClientRect().top);
       collapse();
+      // Batch all post-collapse layout/style reads before writing inline styles.
       const pinned = [];
       movers.forEach((m, i) => {
         const d = before[i] - m.getBoundingClientRect().top;
         if (Math.abs(d) < 1) return;
-        const mid = getComputedStyle(m).transform;
-        m.style.transition = "none";
-        m.style.transform = `translateY(${d}px)` + (mid !== "none" ? ` ${mid}` : "");
-        pinned.push(m);
+        const style = getComputedStyle(m);
+        pinned.push({
+          node: m,
+          d,
+          mid: style.transform,
+          hadTransformTransition: style.transitionProperty.includes("transform"),
+        });
       });
       if (pinned.length === 0) { document.body.style.overflowAnchor = ""; return; }
+      pinned.forEach(({ node: m, d, mid }) => {
+        m.style.transition = "none";
+        m.style.transform = `translateY(${d}px)` + (mid !== "none" ? ` ${mid}` : "");
+      });
       void document.body.offsetWidth;
       const gen = ++flipGen;
-      pinned.forEach((m) => {
+      pinned.forEach(({ node: m, hadTransformTransition }) => {
         // Movers with a CSS transform transition (panels, receding left-column
         // blocks) keep it, so the recovery rides their wave; the rest glide inline.
-        m.style.transition = getComputedStyle(m).transitionProperty.includes("transform") ? "" : "transform 420ms var(--ease-in-out)";
+        m.style.transition = hadTransformTransition ? "" : "transform 420ms var(--ease-in-out)";
         m.style.transform = "";
       });
       const clean = (m) => { m.style.transition = ""; m.style.transform = ""; };
-      pinned.forEach((m) => {
+      const cleanups = pinned.map(({ node: m }) => {
         const done = (e) => {
           if (e && e.propertyName !== "transform") return;
           m.removeEventListener("transitionend", done);
           if (gen === flipGen) clean(m);
         };
         m.addEventListener("transitionend", done);
-        window.setTimeout(() => {
-          if (gen !== flipGen) return;
-          m.removeEventListener("transitionend", done);
-          clean(m);
-          document.body.style.overflowAnchor = "";
-        }, 700);
+        return () => { m.removeEventListener("transitionend", done); clean(m); };
       });
+      window.setTimeout(() => {
+        if (gen !== flipGen) return;
+        cleanups.forEach((fn) => fn());
+        document.body.style.overflowAnchor = "";
+      }, 700);
     };
 
     const openCard = (trigger) => {
@@ -182,7 +190,9 @@
       node.addEventListener("animationend", onEnd);
     };
 
-    node.querySelectorAll(closeSelector).forEach((button) => button.addEventListener("click", closeCard));
+    if (closeSelector) {
+      node.querySelectorAll(closeSelector).forEach((button) => button.addEventListener("click", closeCard));
+    }
     document.addEventListener("fm-card-open", (event) => {
       if (event.detail.area === area && event.detail.id !== id && !node.hidden) closeCard();
     });

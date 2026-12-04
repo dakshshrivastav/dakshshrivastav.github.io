@@ -24,12 +24,12 @@
   const initial = root.dataset.theme || "system";
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const meta = document.querySelector('meta[name="theme-color"]');
 
   const apply = (theme) => {
     root.dataset.theme = theme;
     const radio = host.querySelector(`#fm-theme-${theme}`);
     if (radio) radio.checked = true;
-    const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = theme === "dark" || (theme === "system" && prefersDark.matches) ? "#13141a" : "#f1f2f4";
   };
 

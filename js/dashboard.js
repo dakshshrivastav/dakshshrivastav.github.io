@@ -125,13 +125,12 @@ const bootDashboard = () => {
   const el = window.FmEl;
 
   // Re-trigger the settle-in rise on regions whose content just changed
-  // (skeleton → data, year switch). Same reflow idiom as contact-form.js.
+  // (skeleton → data, year switch) with a single shared reflow.
   const settle = (...nodes) => {
-    for (const node of nodes) {
-      node.classList.remove("is-entering");
-      void node.offsetWidth;
-      node.classList.add("is-entering");
-    }
+    if (!nodes.length) return;
+    for (const node of nodes) node.classList.remove("is-entering");
+    void nodes[0].offsetWidth;
+    for (const node of nodes) node.classList.add("is-entering");
   };
 
   // ---- date helpers (local time) ----
@@ -145,14 +144,16 @@ const bootDashboard = () => {
   let currentYear = String(new Date().getFullYear());
 
   // Hide month labels that would overlap their neighbour at narrow widths.
+  // Batch all layout reads before writing visibility to avoid layout thrashing.
   const layoutMonthLabels = () => {
     const labels = [...monthsEl.children].filter((s) => s.textContent);
+    const rects = labels.map((lab) => lab.getBoundingClientRect());
     let lastRight = -Infinity;
-    for (const lab of labels) {
-      const r = lab.getBoundingClientRect();
+    labels.forEach((lab, i) => {
+      const r = rects[i];
       if (r.left >= lastRight + 4) { lab.style.visibility = "visible"; lastRight = r.right; }
       else { lab.style.visibility = "hidden"; }
-    }
+    });
   };
 
   const renderHeatmap = (year, contribs, total) => {
@@ -166,10 +167,10 @@ const bootDashboard = () => {
 
     cellsEl.style.display = "";
     monthsEl.style.display = "";
-    cellsEl.replaceChildren();
-    monthsEl.replaceChildren();
     cellsEl.setAttribute("aria-label", `${total} contributions in ${year}`);
 
+    const monthsFrag = document.createDocumentFragment();
+    const cellsFrag = document.createDocumentFragment();
     let prevMonth = -1;
     let weeks = 0;
     for (let ws = start; ws <= end; ws = addDays(ws, 7)) {
@@ -179,7 +180,7 @@ const bootDashboard = () => {
         const day = addDays(ws, d);
         if (day >= jan1 && day <= dec31) { labelMonth = day.getMonth(); break; }
       }
-      monthsEl.append(el("span", null, labelMonth !== -1 && labelMonth !== prevMonth ? MONTHS[labelMonth] : ""));
+      monthsFrag.append(el("span", null, labelMonth !== -1 && labelMonth !== prevMonth ? MONTHS[labelMonth] : ""));
       if (labelMonth !== -1) prevMonth = labelMonth;
 
       for (let d = 0; d < 7; d++) {
@@ -190,14 +191,17 @@ const bootDashboard = () => {
         } else if (day > today) {
           cell.dataset.level = "empty"; // future day in the current year
         } else {
-          const c = map.get(iso(day));
+          const key = iso(day);
+          const c = map.get(key);
           const count = c ? c.count : 0;
           cell.dataset.level = String(c ? c.level : 0);
-          cell.title = `${count} contribution${count === 1 ? "" : "s"} on ${iso(day)}`;
+          cell.title = `${count} contribution${count === 1 ? "" : "s"} on ${key}`;
         }
-        cellsEl.append(cell);
+        cellsFrag.append(cell);
       }
     }
+    monthsEl.replaceChildren(monthsFrag);
+    cellsEl.replaceChildren(cellsFrag);
     // --contrib-cell-min is 0 on wide screens (fit the panel) and 8px on
     // phones, where the chart scrolls instead of squeezing cells to ~3px.
     const cols = `repeat(${weeks}, minmax(var(--contrib-cell-min, 0px), 1fr))`;
@@ -217,12 +221,13 @@ const bootDashboard = () => {
   const setupYears = () => {
     const years = [...new Set(allContribs.map((c) => c.date.slice(0, 4)))].sort().reverse();
     if (years.length === 0) years.push(String(new Date().getFullYear()));
-    yearSelect.replaceChildren();
+    const frag = document.createDocumentFragment();
     for (const yr of years) {
       const opt = el("option", null, yr);
       opt.value = yr;
-      yearSelect.append(opt);
+      frag.append(opt);
     }
+    yearSelect.replaceChildren(frag);
     const actual = String(new Date().getFullYear());
     currentYear = years.includes(actual) ? actual : years[0];
     yearSelect.value = currentYear;
@@ -261,25 +266,28 @@ const bootDashboard = () => {
   };
 
   const renderRepos = (events) => {
-    reposEl.replaceChildren();
-    if (!events || events.length === 0) return;
+    if (!events || events.length === 0) { reposEl.replaceChildren(); return; }
     const counts = new Map();
     for (const ev of events) {
       const name = ev.repo?.name;
       if (name) counts.set(name, (counts.get(name) || 0) + 1);
     }
     const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-    if (ranked.length === 0) return;
-    reposEl.append(el("span", null, "Contributed to "));
+    if (ranked.length === 0) { reposEl.replaceChildren(); return; }
+    const frag = document.createDocumentFragment();
+    frag.append(el("span", null, "Contributed to "));
     const top = ranked.slice(0, 3);
     top.forEach(([name], i) => {
       const a = el("a", null, name.split("/")[1] || name);
       a.href = `https://github.com/${name}`;
-      reposEl.append(a);
-      if (i < top.length - 1) reposEl.append(el("span", null, ", "));
+      a.target = "_blank";
+      a.rel = "noopener";
+      frag.append(a);
+      if (i < top.length - 1) frag.append(el("span", null, ", "));
     });
     const rest = ranked.length - top.length;
-    if (rest > 0) reposEl.append(el("span", null, ` and ${rest} other repositor${rest === 1 ? "y" : "ies"}`));
+    if (rest > 0) frag.append(el("span", null, ` and ${rest} other repositor${rest === 1 ? "y" : "ies"}`));
+    reposEl.replaceChildren(frag);
     settle(reposEl);
   };
 
@@ -293,21 +301,22 @@ const bootDashboard = () => {
   // ---- writing (native blog, shared posts.js) + socials ----
   const renderPosts = () => {
     const posts = Array.isArray(window.FmPosts) ? window.FmPosts : [];
-    postsEl.replaceChildren();
     if (posts.length === 0) {
-      postsEl.append(el("p", "fm-caption", "Essays and notes on design, fintech and building things — coming soon."));
+      postsEl.replaceChildren(el("p", "fm-caption", "Essays and notes on design, fintech and building things — coming soon."));
       return;
     }
+    const frag = document.createDocumentFragment();
     for (const post of posts.slice(0, 4)) {
       const a = el("a", "fm-post");
       a.href = `blog/${post.slug}.html`;
       a.append(el("span", "fm-post__title", post.title), el("span", "fm-post__date fm-number", post.date));
-      postsEl.append(a);
+      frag.append(a);
     }
+    postsEl.replaceChildren(frag);
   };
 
   const renderSocials = () => {
-    socialsEl.replaceChildren();
+    const frag = document.createDocumentFragment();
     for (const s of SOCIALS) {
       const a = el("a", "fm-social");
       a.href = s.href;
@@ -319,8 +328,9 @@ const bootDashboard = () => {
       const arrow = el("span", "fm-social__arrow", "→");
       arrow.setAttribute("aria-hidden", "true");
       a.append(icon, el("span", "fm-social__name", s.name), el("span", "fm-social__handle", s.handle), arrow);
-      socialsEl.append(a);
+      frag.append(a);
     }
+    socialsEl.replaceChildren(frag);
   };
 
   // Collapse the grid to a single full-width message (skeleton or fallback).
