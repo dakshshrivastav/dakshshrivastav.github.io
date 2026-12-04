@@ -23,7 +23,7 @@
   <a class="fm-skip-link" href="#main-content">Skip to content</a>
 
   <main class="home" id="main-content" tabindex="-1">
-    <header class="hero">
+    <header class="hero" data-fm-card-obscure="left">
       <div class="hero__copy">
         <h1 class="fm-heading-xl">Daksh Shrivastav</h1>
         <span class="location-badge">
@@ -33,7 +33,7 @@
       </div>
     </header>
 
-    <section class="fm-section" aria-labelledby="contact-heading">
+    <section class="fm-section" data-fm-card-obscure="left" aria-labelledby="contact-heading">
       <div class="fm-app-launch">
         <div class="fm-app-launch__copy">
           <h2 class="fm-heading-md" id="contact-heading">Get in touch</h2>
@@ -48,7 +48,7 @@
       <div data-fm-contact-host></div>
     </section>
 
-    <section class="fm-section" aria-labelledby="portfolios-heading">
+    <section class="fm-section" data-fm-card-obscure="left" aria-labelledby="portfolios-heading">
       <div class="fm-section__head">
         <h2 class="fm-heading-md" id="portfolios-heading">Portfolios</h2>
       </div>
@@ -71,17 +71,20 @@
     <div data-fm-dashboard-host></div>
     <div data-fm-resume-host></div>
 
-    <footer class="home-footer">
+    <footer class="home-footer" data-fm-card-obscure="left">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
       <div data-fm-theme-host></div>
     </footer>
   </main>
+
+  <div data-fm-resume-view-host></div>
 
   <script src="js/theme-control.js" defer></script>
   <script src="js/cards.js" defer></script>
   <script src="js/dom.js" defer></script>
   <script src="js/contact-form.js" defer></script>
   <script src="js/resume.js" defer></script>
+  <script src="js/resume-view.js" defer></script>
   <script src="js/transitions.js" defer></script>
   <script src="js/ambient.js" defer></script>
   <script src="js/posts.js" defer></script>

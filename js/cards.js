@@ -1,8 +1,11 @@
-// Shared coordinator + shell for the right-hand "app cards" (contact form,
-// résumé picker). Only one card occupies the area at a time; while any card is
-// open, the regions it covers (marked data-fm-card-obscure, e.g. the home
-// dashboard) are made inert so focus and screen readers skip what is hidden
-// behind it, and recede (is-receded) so the open card reads as the layer above.
+// Shared coordinator + shell for the "app cards" (contact form, résumé
+// picker, résumé viewer). Cards belong to an area — the right-hand column
+// (default) or the left one (the résumé viewer). Only one card occupies an
+// area at a time; areas coordinate independently, so the picker can stay open
+// on the right while the viewer reads on the left. While a card is open, the
+// regions it covers (marked data-fm-card-obscure="<area>") are made inert so
+// focus and screen readers skip what is hidden behind it, and recede
+// (is-receded) so the open card reads as the layer above.
 //
 // create() wires the shared Metro turnstile choreography — entrance reflow,
 // exit animationend, reduced-motion instant close, focus return and
@@ -10,21 +13,38 @@
 // component only supplies its markup, its close/focus selectors and any
 // per-open work. Loaded on every page that mounts a card.
 (() => {
-  const open = new Set();
+  const open = new Map(); // id -> { area, close } (insertion order = recency)
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const inline = window.matchMedia("(max-width: 1099.98px)");
 
   const syncInert = () => {
-    const any = open.size > 0;
+    const areas = new Set([...open.values()].map((entry) => entry.area));
+    // Inline, a left card sits in the same flow as the dashboard stack, so it
+    // recedes it too (the established inline convention).
+    if (areas.has("left") && inline.matches) areas.add("right");
     document.querySelectorAll("[data-fm-card-obscure]").forEach((node) => {
-      node.inert = any;
-      node.classList.toggle("is-receded", any);
+      const area = node.getAttribute("data-fm-card-obscure");
+      const on = areas.has(area);
+      node.inert = on;
+      // The left column goes inert behind the paper but never sinks: the
+      // sheet slides over it (owner override in docs/animations.md).
+      node.classList.toggle("is-receded", on && area !== "left");
     });
   };
 
-  const create = ({ id, node, closeSelector, focusSelector, onOpen, inlineAnchor }) => {
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || open.size === 0) return;
+    const top = [...open.values()].at(-1);
+    if (top) {
+      event.preventDefault();
+      top.close();
+    }
+  });
+
+  const create = ({ id, node, closeSelector, focusSelector, onOpen, onClose, inlineAnchor, area = "right", closeAnimation = "fm-metro-app-close" }) => {
     let activeTrigger = null;
     let flipGen = 0;
+    let cancelPendingClose = null;
     // The card's resting slot (its mount host). While open below the split
     // layout, a card with an inlineAnchor is placed right after that anchor
     // instead — its host may sit far from the trigger in the inline flow (the
@@ -39,6 +59,7 @@
       }
     };
     inline.addEventListener?.("change", () => {
+      syncInert();
       if (!open.has(id)) return;
       place();
       // Crossing into the inline flow while open can leave the card off-screen.
@@ -48,10 +69,13 @@
       if (activeTrigger?.hasAttribute("aria-expanded")) activeTrigger.setAttribute("aria-expanded", value);
     };
     const finishClose = () => {
+      cancelPendingClose?.();
+      cancelPendingClose = null;
       const collapse = () => {
         node.hidden = true;
         node.classList.remove("is-opening", "is-closing");
         place();
+        onClose?.();
       };
       // Inline close: hiding the card collapses its box in one frame, jerking
       // everything below upward. FLIP the movers (transform only, compositor):
@@ -81,7 +105,9 @@
       void document.body.offsetWidth;
       const gen = ++flipGen;
       pinned.forEach((m) => {
-        m.style.transition = m.classList.contains("fm-panel") ? "" : "transform 420ms var(--ease-in-out)";
+        // Movers with a CSS transform transition (panels, receding left-column
+        // blocks) keep it, so the recovery rides their wave; the rest glide inline.
+        m.style.transition = getComputedStyle(m).transitionProperty.includes("transform") ? "" : "transform 420ms var(--ease-in-out)";
         m.style.transform = "";
       });
       const clean = (m) => { m.style.transition = ""; m.style.transform = ""; };
@@ -102,16 +128,22 @@
     };
 
     const openCard = (trigger) => {
-      activeTrigger = trigger || null;
-      open.add(id);
+      cancelPendingClose?.();
+      cancelPendingClose = null;
+      const nextTrigger = trigger || null;
+      if (activeTrigger && activeTrigger !== nextTrigger) setExpanded("false");
+      activeTrigger = nextTrigger;
+      open.delete(id);
+      open.set(id, { area, close: closeCard });
       place();
       node.hidden = false;
       node.classList.remove("is-closing", "is-opening");
       // Reflow restarts the entrance cleanly when the card is opened again.
       void node.offsetWidth;
       node.classList.add("is-opening");
-      // Ask any other open card to close before this one takes the area.
-      document.dispatchEvent(new CustomEvent("fm-card-open", { detail: { id } }));
+      // Ask any other open card in the SAME area to close before this one
+      // takes it; other areas keep their card.
+      document.dispatchEvent(new CustomEvent("fm-card-open", { detail: { id, area } }));
       syncInert();
       setExpanded("true");
       onOpen?.();
@@ -126,25 +158,33 @@
     };
 
     const closeCard = () => {
-      setExpanded("false");
-      activeTrigger?.focus({ preventScroll: true });
-      if (node.hidden) return;
+      if (node.hidden || node.classList.contains("is-closing")) {
+        setExpanded("false");
+        return;
+      }
       open.delete(id);
       syncInert();
+      document.dispatchEvent(new CustomEvent("fm-card-close", { detail: { id, area } }));
+      setExpanded("false");
+      activeTrigger?.focus({ preventScroll: true });
       if (reduceMotion.matches) { finishClose(); return; }
       node.classList.remove("is-opening");
       node.classList.add("is-closing");
       const onEnd = (event) => {
-        if (event.target !== node || event.animationName !== "fm-metro-app-close") return;
-        node.removeEventListener("animationend", onEnd);
+        if (event.target !== node || event.animationName !== closeAnimation) return;
         finishClose();
+      };
+      const timer = window.setTimeout(finishClose, 600);
+      cancelPendingClose = () => {
+        node.removeEventListener("animationend", onEnd);
+        window.clearTimeout(timer);
       };
       node.addEventListener("animationend", onEnd);
     };
 
     node.querySelectorAll(closeSelector).forEach((button) => button.addEventListener("click", closeCard));
     document.addEventListener("fm-card-open", (event) => {
-      if (event.detail.id !== id && !node.hidden) closeCard();
+      if (event.detail.area === area && event.detail.id !== id && !node.hidden) closeCard();
     });
     reduceMotion.addEventListener?.("change", (event) => {
       if (event.matches && node.classList.contains("is-closing")) finishClose();

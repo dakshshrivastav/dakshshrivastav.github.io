@@ -8,12 +8,14 @@
 // the public, CORS-enabled contributions proxy (github-contributions-api.jogruber.de,
 // ?y=all). If that is unavailable, the graph falls back to a heatmap derived
 // from the official public events API. All API strings are set with textContent.
+(() => {
 const bootDashboard = () => {
   const USER = "dakshshrivastav";
   const API = `https://api.github.com/users/${USER}`;
   const CONTRIB_API = `https://github-contributions-api.jogruber.de/v4/${USER}?y=all`;
   const CACHE_KEY = "fm-github-dashboard";
   const CACHE_TTL = 10 * 60 * 1000;
+  const PARTIAL_CACHE_TTL = 2 * 60 * 1000;
   const FETCH_TIMEOUT = 8000;
   const DAY = 86400000;
   const BLOG_URL = "blog.html";
@@ -39,7 +41,7 @@ const bootDashboard = () => {
   const TEMPLATE = `
     <section class="fm-dashboard" aria-label="Dashboard">
       <div class="fm-dashboard__panels">
-        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-resume">
+        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-resume">
           <div class="fm-panel__head"><h3 class="fm-panel__title" id="fm-dash-resume">Résumé</h3></div>
           <div class="fm-dash-resume">
             <span class="fm-caption">Hiring? Grab a résumé tailored to the role.</span>
@@ -50,7 +52,7 @@ const bootDashboard = () => {
           </div>
         </section>
 
-        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-gh">
+        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-gh">
           <div class="fm-panel__head">
             <h3 class="fm-panel__title" id="fm-dash-gh">GitHub activity</h3>
             <span class="fm-select-wrap fm-year">
@@ -90,7 +92,7 @@ const bootDashboard = () => {
           <p class="fm-caption fm-contrib__repos" data-fm-repos></p>
         </section>
 
-        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-writing">
+        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-writing">
           <div class="fm-panel__head">
             <h3 class="fm-panel__title" id="fm-dash-writing">Writing</h3>
             <a class="fm-caption" href="${BLOG_URL}">All posts<span aria-hidden="true"> →</span></a>
@@ -98,7 +100,7 @@ const bootDashboard = () => {
           <div class="fm-posts" data-fm-posts></div>
         </section>
 
-        <section class="fm-panel" data-fm-card-obscure aria-labelledby="fm-dash-socials">
+        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-socials">
           <div class="fm-panel__head"><h3 class="fm-panel__title" id="fm-dash-socials">Socials</h3></div>
           <div class="fm-socials" data-fm-socials></div>
         </section>
@@ -237,6 +239,7 @@ const bootDashboard = () => {
 
   // Fallback: a continuous calendar built from public events (~90 days).
   const contribsFromEvents = (events) => {
+    if (!Array.isArray(events) || events.length === 0) return [];
     const counts = new Map();
     let earliest = null;
     for (const ev of events) {
@@ -246,9 +249,10 @@ const bootDashboard = () => {
       if (!earliest || day < earliest) earliest = day;
     }
     if (!earliest) return [];
+    const [ey, em, ed] = earliest.split("-").map(Number);
     const end = startOfDay(new Date());
     const out = [];
-    for (let d = startOfDay(new Date(earliest)); d <= end; d = addDays(d, 1)) {
+    for (let d = new Date(ey, em - 1, ed); d <= end; d = addDays(d, 1)) {
       const key = iso(d);
       const count = counts.get(key) || 0;
       out.push({ date: key, count, level: levelFor(count) });
@@ -342,12 +346,14 @@ const bootDashboard = () => {
   const readCache = () => {
     try {
       const data = JSON.parse(sessionStorage.getItem(CACHE_KEY));
-      if (!data || Date.now() - data.ts > CACHE_TTL) return null;
+      const ttl = typeof data?.ttl === "number" ? data.ttl : CACHE_TTL;
+      if (!data || Date.now() - data.ts > ttl) return null;
       return data;
     } catch { return null; }
   };
   const writeCache = (contrib, events, repos) => {
-    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), contrib, events, repos })); } catch { /* unavailable */ }
+    const ttl = contrib && events && repos ? CACHE_TTL : PARTIAL_CACHE_TTL;
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), ttl, contrib, events, repos })); } catch { /* unavailable */ }
   };
 
   const render = (contrib, events, repos) => {
@@ -379,7 +385,7 @@ const bootDashboard = () => {
     const contrib = contribRes.status === "fulfilled" ? contribRes.value : null;
     const events = eventsRes.status === "fulfilled" && Array.isArray(eventsRes.value) ? eventsRes.value : null;
     const repos = reposRes.status === "fulfilled" && Array.isArray(reposRes.value) ? reposRes.value : null;
-    if (contrib && events && repos) writeCache(contrib, events, repos);
+    if (contrib || events || repos) writeCache(contrib, events, repos);
     render(contrib, events, repos);
   };
 
@@ -435,3 +441,4 @@ if (dashboardHost) {
     }, 460); // page entrance (420ms) + a beat
   });
 }
+})();

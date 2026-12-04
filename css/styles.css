@@ -83,6 +83,8 @@
   --text-xl: 1.5rem;
   --disabled-opacity: 0.4;
   --control-md: 40px;
+  /* The résumé sheet is physical paper: white in both schemes. */
+  --paper: #fff;
 }
 
 /* data-theme is resolved before first paint by theme-init.js and kept in
@@ -855,6 +857,17 @@ button,
     transform: translateX(0);
   }
 }
+/* The left-area résumé sheet slides over the column like paper over a desk
+   (owner override): no recede underneath, transform-only slide on the lead
+   entrance token; the exit slides back out the way it came. */
+@keyframes fm-paper-in {
+  from { transform: translateX(-104%); }
+  to { transform: translateX(0); }
+}
+@keyframes fm-paper-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-104%); }
+}
 /* Whole-page Metro turnstile: the entrance lives on .home (page layout
    below); the exit swings out before an internal navigation, driven by
    transitions.js. */
@@ -889,7 +902,11 @@ button,
   .fm-app-form.is-opening .fm-app-form__head,
   .fm-app-form.is-opening .fm-app-form__fields,
   .fm-app-form.is-opening .fm-app-form__actions,
-  .fm-app-form.is-opening .fm-app-form__status {
+  .fm-app-form.is-opening .fm-app-form__status,
+  .fm-resume__detail.is-detail-opening .fm-resume__detail-bar,
+  .fm-resume__detail.is-detail-opening .fm-resume__detail-head,
+  .fm-resume__detail.is-detail-opening .fm-resume__detail-actions,
+  .fm-resume__detail.is-detail-opening .fm-resume__contact {
     animation: none !important;
     transform: none !important;
   }
@@ -984,6 +1001,9 @@ a.fm-tile {
   gap: 12px 16px;
   margin-top: 40px;
 }
+/* Left-column blocks go inert behind the left-area paper but do NOT recede:
+   the sheet slides over them (owner override, docs/animations.md) instead of
+   pushing them down the z axis. */
 
 /* 12. Responsive --------------------------------------------------------- */
 @media (max-width: 900px) {
@@ -1264,12 +1284,12 @@ a.fm-tile {
   font-size: var(--text-md);
   font-weight: 400;
 }
-.fm-dashboard a {
+.fm-dashboard a:not(.fm-btn) {
   color: var(--blue);
   text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .fm-dashboard a:hover {
+  .fm-dashboard a:not(.fm-btn):hover {
     text-decoration: underline;
   }
 }
@@ -1677,24 +1697,40 @@ a.fm-tile {
 
 /* 14. Résumé picker card ------------------------------------------------- */
 /* Reuses the .fm-app-form card shell: fixed right-hand area on wide screens,
-   inline reveal on narrow, Metro turnstile entrance/exit. */
+   inline reveal on narrow, Metro turnstile entrance/exit. List mode sits on
+   --surface so the wide --tile buttons read as distinct Metro tiles; clicking
+   a tile FLIP-expands it into the full --tile detail workspace. */
+.fm-resume {
+  background: var(--surface);
+}
+.fm-resume.is-expanded {
+  background: var(--tile);
+  gap: 0;
+}
+.fm-resume [hidden] {
+  display: none;
+}
 .fm-resume__list {
   display: grid;
+  gap: 8px;
 }
-.fm-resume__item {
-  display: flex;
+.fm-resume__item.fm-tile {
+  width: 100%;
+  min-height: 0;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  padding: 16px 0;
+  border: 0;
+  padding: 16px;
+  text-align: left;
+  transform-origin: top left;
 }
-.fm-resume__item:first-child {
-  padding-top: 0;
-}
-.fm-resume__item:last-child {
-  border-bottom: 0;
+@media (hover: hover) and (pointer: fine) {
+  .fm-resume__item:hover .fm-resume__role {
+    color: var(--blue);
+  }
 }
 .fm-resume__copy {
   display: grid;
@@ -1704,29 +1740,202 @@ a.fm-tile {
 }
 .fm-resume__role {
   font-size: var(--text-md);
+  transition: color 150ms var(--ease-out);
 }
 .fm-resume__tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.fm-resume__action {
+.fm-resume__arrow {
   flex: 0 0 auto;
-}
-.fm-resume__missing {
   color: var(--muted);
-  font-size: var(--text-xs);
 }
 .fm-resume__note {
-  margin: 16px 0 0;
+  margin: 0;
+}
+
+/* Expanded role workspace inside #resume-picker */
+.fm-resume__detail {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  transform-origin: top left;
+  backface-visibility: hidden;
+}
+.fm-resume__detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fm-resume__back {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.fm-resume__detail-head {
+  display: grid;
+  gap: 6px;
+}
+.fm-resume__detail-head p {
+  margin: 0;
+}
+.fm-resume__detail-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.fm-resume__missing {
+  margin: 0;
+}
+.fm-resume__contact {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.fm-resume__contact-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.fm-resume__contact-wide {
+  grid-column: 1 / -1;
+}
+.fm-resume__contact .fm-textarea {
+  height: auto;
+  min-height: 76px;
+}
+.fm-resume__contact-actions {
+  padding-top: 2px;
+}
+.fm-resume__detail.is-detail-opening .fm-resume__detail-bar,
+.fm-resume__detail.is-detail-opening .fm-resume__detail-head,
+.fm-resume__detail.is-detail-opening .fm-resume__detail-actions,
+.fm-resume__detail.is-detail-opening .fm-resume__contact {
+  animation: fm-metro-app-content 340ms var(--ease-out) backwards;
+}
+.fm-resume__detail.is-detail-opening .fm-resume__detail-bar {
+  animation-delay: 50ms;
+}
+.fm-resume__detail.is-detail-opening .fm-resume__detail-head {
+  animation-delay: 90ms;
+}
+.fm-resume__detail.is-detail-opening .fm-resume__detail-actions {
+  animation-delay: 140ms;
+}
+.fm-resume__detail.is-detail-opening .fm-resume__contact {
+  animation-delay: 190ms;
+}
+@media (max-width: 640px) {
+  .fm-resume__contact-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fm-resume__contact-wide {
+    grid-column: auto;
+  }
 }
 @media (min-width: 1100px) {
   .fm-resume {
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  .fm-resume__list {
-    overflow: auto;
+  .fm-resume.is-expanded {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .fm-resume__list,
+  .fm-resume__detail {
+    overflow-y: auto;
+    overscroll-behavior: contain;
     min-height: 0;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1199.98px) {
+  .fm-resume__contact-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Résumé viewer: pure sheet of paper over the left column, no toolbar chrome.
+   Fills the left area edge-to-edge; Back, Close, Download and Open in new tab
+   live in the expanded right-hand picker. The HTML original renders in an
+   iframe — a true paper render, no plugin chrome. */
+.fm-resume-view {
+  position: relative;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
+  height: 70vh;
+  min-height: 320px;
+}
+.fm-resume-view.is-opening {
+  animation: fm-paper-in 420ms var(--ease-out) backwards;
+}
+.fm-resume-view.is-closing {
+  animation: fm-paper-out 300ms var(--ease-in-out) both;
+  pointer-events: none;
+}
+/* The paper itself: full A4 height, translated by scroll, clipped only by
+   the screen (split mode) or the inline card (narrow flows). */
+.fm-resume-view__sheet {
+  position: relative;
+  z-index: 1;
+  grid-row: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  will-change: transform;
+  touch-action: none;
+  cursor: grab;
+}
+.fm-resume-view__sheet:active {
+  cursor: grabbing;
+}
+.fm-resume-view__frame {
+  display: block;
+  border: 0;
+  background: var(--paper);
+}
+.fm-resume-view__note {
+  margin: 0;
+  padding: 24px;
+}
+@media (min-width: 1100px) {
+  .fm-resume-view {
+    position: fixed;
+    top: var(--area-inset-y);
+    left: clamp(28px, 5vw, 48px);
+    /* Own the whole centre: from the left edge to the right inset; when the
+       picker is open, stop 24px short of its left edge instead (it right-hugs
+       its area, so its width is min(--area-column, area width)). */
+    right: calc(var(--area-inset-x) + 24px);
+    z-index: 40;
+    width: auto;
+    max-width: none;
+    /* No window: the paper runs past the screen's bottom edge at rest.
+       bottom:auto overrides the shared .fm-app-form area rule, which would
+       otherwise cap the card to the inset span. */
+    height: auto;
+    bottom: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    overflow: visible;
+    grid-template-rows: auto;
+  }
+  body:has(#resume-picker:not([hidden])) .fm-resume-view {
+    right: calc(var(--area-inset-x) + 24px + min(var(--area-column), 100% - var(--content-width) - 40px - var(--area-inset-x)));
+  }
+  .fm-resume-view__sheet {
+    overflow: visible;
+  }
+  /* The paper is the only thing that moves: lock body scroll while open. */
+  body:has(#resume-view:not([hidden])) {
+    overflow: hidden;
   }
 }
 
