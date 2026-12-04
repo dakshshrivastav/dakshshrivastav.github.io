@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f1f2f4">
   <meta name="color-scheme" content="light dark">
-  <script src="js/theme-init.js"></script>
   <title>Design portfolio — Daksh Shrivastav</title>
   <meta name="description" content="Design work by Daksh Shrivastav.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#13141a":"#f1f2f4";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/resumes/*"}}]},"eagerness":"moderate"}]}</script>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet"></noscript>
 </head>
 <body>
   <div class="fm-ambient" aria-hidden="true">
@@ -23,30 +26,160 @@
   <a class="fm-skip-link" href="#main-content">Skip to content</a>
 
   <main class="home" id="main-content" tabindex="-1">
-    <header class="hero">
+    <header class="hero" data-fm-card-obscure="left">
       <div class="hero__copy">
         <a class="fm-back" href="index.html">← Home</a>
         <h1 class="fm-heading-xl">Design</h1>
-        <p class="fm-body-lg fm-muted">Visual and product design.</p>
+        <p class="fm-body-lg fm-muted">Visual and product design. Skeleton showcase — real case studies dropping soon.</p>
       </div>
     </header>
 
-    <section class="fm-section">
-      <p class="fm-body-lg">Nothing here yet — this portfolio is coming soon.</p>
-      <p class="fm-caption">Check back later, or <a href="#contact-form" data-fm-contact-link>send a message</a>.</p>
-      <div data-fm-contact-host></div>
+    <section class="fm-section" data-fm-card-obscure="left" aria-labelledby="design-showcase-heading">
+      <div class="fm-section__head">
+        <h2 class="fm-heading-md" id="design-showcase-heading">Selected studies</h2>
+        <span class="fm-caption">Interactive placeholders</span>
+      </div>
+      <div data-fm-showcase-list></div>
     </section>
 
-    <footer class="home-footer">
+    <div data-fm-showcase-host></div>
+
+    <section class="fm-section" data-fm-card-obscure="left">
+      <p class="fm-caption">Want to talk design or systems? <a href="#contact-form" data-fm-contact-link>Send a message</a>.</p>
+    </section>
+    <div data-fm-contact-host></div>
+
+    <footer class="home-footer" data-fm-card-obscure="left">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
       <div data-fm-theme-host></div>
     </footer>
+
+    <!-- Replace entries below (or add "image": "assets/...") when final case studies are ready. -->
+    <script type="application/json" id="fm-showcase-data">{
+      "projects": [
+        {
+          "id": "folio-metro-kit",
+          "title": "Folio × Metro UI Kit",
+          "category": "Systems",
+          "status": "Skeleton · 01",
+          "tagline": "Token-driven flat component architecture for calm personal tools.",
+          "summary": "Placeholder slot for a design-system case study: semantic light-dark() tokens, zero-radius geometry, hairline separation, and compositor-only motion tokens.",
+          "blueprint": "tokens",
+          "specs": [
+            { "label": "Discipline", "value": "Design Systems" },
+            { "label": "Primitives", "value": "Tokens & UI" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 27, "y": 31, "label": "Typographic scale", "detail": "Thin Inter 300 display headers paired with optical sizing and tabular lining figures." },
+            { "x": 70, "y": 26, "label": "Semantic light-dark() palette", "detail": "Single-declaration surface, tile, hairline, and accent tokens that crossfade cleanly." },
+            { "x": 71, "y": 76, "label": "Zero-shadow controls", "detail": "Buttons, tiles, and inputs communicate state through borders, contrast, and 110ms press scale." }
+          ],
+          "phases": [
+            { "name": "Audit", "detail": "Replace with notes on visual references, palette trimming, and accessibility contrast targets." },
+            { "name": "Tokens", "detail": "Replace with token architecture decisions, spacing rhythm, and responsive container queries." },
+            { "name": "Components", "detail": "Replace with component kit screenshots, live links, and adoption notes." }
+          ],
+          "problem": "Slot for the design problem: why a calmer, flatter visual language was needed and what visual clutter it removes.",
+          "approach": "Slot for the systems approach: token hierarchy, container-responsive patterns, and hairline contrast across light and dark modes.",
+          "deliverables": "Slot for final deliverables: component library, Figma/HTML specimen, and production implementation notes.",
+          "artifacts": ["Token matrix capture", "Light / dark surface comparison", "Live kit link"]
+        },
+        {
+          "id": "ledger-flow",
+          "title": "Ledger Flow Concept",
+          "category": "Product",
+          "status": "Skeleton · 02",
+          "tagline": "Quiet transaction ledger and reconciliation workspace for fintech.",
+          "summary": "Placeholder slot for a fintech product study: high-density tabular scanning, split-pane detail inspection, and clear state hierarchy without visual noise.",
+          "blueprint": "interface",
+          "specs": [
+            { "label": "Discipline", "value": "Product UI" },
+            { "label": "Domain", "value": "Fintech Flow" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 22, "y": 26, "label": "Summary rail", "detail": "Three-stat balance strip anchored in featured accent fill so key totals read in a glance." },
+            { "x": 38, "y": 55, "label": "Tabular transaction rows", "detail": "Monospace-aligned figures with hairline dividers built for rapid reconciliation scanning." },
+            { "x": 79, "y": 46, "label": "Split detail inspector", "detail": "Opens context alongside the ledger without losing scroll position or forcing modal jumps." }
+          ],
+          "phases": [
+            { "name": "Workflow", "detail": "Replace with user-flow mapping for ledger review, filtering, and exception handling." },
+            { "name": "Wireframes", "detail": "Replace with structural layout iterations and information density trade-offs." },
+            { "name": "Prototype", "detail": "Replace with interactive prototype link, usability findings, and visual polish." }
+          ],
+          "problem": "Slot for problem framing: financial tools often overload operators with chrome, badges, and modal friction.",
+          "approach": "Slot for interaction design: keep tables scannable, surface anomalies with restraint, and keep inspection side-by-side.",
+          "deliverables": "Slot for deliverables: annotated screens, state matrix, and interactive prototype.",
+          "artifacts": ["Ledger overview screen", "Inspector state sheet", "Prototype walkthrough"]
+        },
+        {
+          "id": "spatial-turnstile",
+          "title": "Spatial Turnstile Study",
+          "category": "Product",
+          "status": "Skeleton · 03",
+          "tagline": "Perspective hinges and depth recession without drop shadows.",
+          "summary": "Placeholder slot for an interaction & motion study: coordinating page turnstiles, 3D z-axis background recede waves, and resolution-aware perspective angles.",
+          "blueprint": "motion",
+          "specs": [
+            { "label": "Discipline", "value": "Interaction" },
+            { "label": "Focus", "value": "Motion Spec" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 38, "y": 48, "label": "Hinge axis", "detail": "Left-origin rotateY turnstile with reduced angles below 1100px so narrow screens never skew." },
+            { "x": 76, "y": 44, "label": "Staggered recede stack", "detail": "Background panels sink to translateZ(-70px) in a 60/50/40ms wave on both open and close." },
+            { "x": 76, "y": 79, "label": "Two-curve budget", "detail": "Front-loaded --ease-out for lead entrances, floaty 420ms --ease-in-out for ambient layers." }
+          ],
+          "phases": [
+            { "name": "Choreography", "detail": "Replace with motion intent, spatial model, and timing diagrams." },
+            { "name": "Tuning", "detail": "Replace with curve iterations, reduced-motion fallbacks, and compositor profiling." },
+            { "name": "Spec", "detail": "Replace with final motion rules and interactive demos." }
+          ],
+          "problem": "Slot for the motion challenge: creating unmistakable layering and continuity in a strictly flat, shadow-free interface.",
+          "approach": "Slot for the motion system: derive depth purely from perspective transform, opacity, and top-to-bottom stagger.",
+          "deliverables": "Slot for motion tokens, timing sheets, and recorded interaction clips.",
+          "artifacts": ["Turnstile clip", "Recede wave timing diagram", "Reduced-motion spec"]
+        },
+        {
+          "id": "editorial-specimen",
+          "title": "Editorial Type Specimen",
+          "category": "Visual",
+          "status": "Skeleton · 04",
+          "tagline": "Print-proportioned grids, baseline rhythm, and optical type hierarchy.",
+          "summary": "Placeholder slot for visual & editorial design: A4 proportion studies, asymmetric columns, and typographic contrast across screen and print surfaces.",
+          "blueprint": "editorial",
+          "specs": [
+            { "label": "Discipline", "value": "Visual Design" },
+            { "label": "Format", "value": "Grid & Type" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 26, "y": 36, "label": "Display contrast", "detail": "Large thin numerals and headings anchored against tight negative tracking." },
+            { "x": 68, "y": 32, "label": "Baseline cadence", "detail": "8px baseline rhythm aligning metadata labels, captions, and body columns." },
+            { "x": 79, "y": 72, "label": "Modular A4 ratio", "detail": "1:1.414 framing carried consistently between digital pages and paper documents." }
+          ],
+          "phases": [
+            { "name": "Grid", "detail": "Replace with grid construction, margin ratios, and column notes." },
+            { "name": "Type", "detail": "Replace with font pairing rationale, weights, and optical sizing tests." },
+            { "name": "Print", "detail": "Replace with final editorial spreads, posters, or PDF specimen exports." }
+          ],
+          "problem": "Slot for visual brief: bridging print clarity with responsive web layout constraints.",
+          "approach": "Slot for layout system: strict proportion locks, sparse color accents, and disciplined whitespace.",
+          "deliverables": "Slot for high-resolution posters, layout spreads, and specimen files.",
+          "artifacts": ["Hero spread capture", "Baseline overlay", "Exported specimen PDF"]
+        }
+      ]
+    }</script>
   </main>
 
   <script src="js/theme-control.js" defer></script>
   <script src="js/cards.js" defer></script>
+  <script src="js/dom.js" defer></script>
   <script src="js/contact-form.js" defer></script>
   <script src="js/transitions.js" defer></script>
   <script src="js/ambient.js" defer></script>
+  <script src="js/reveal.js" defer></script>
+  <script src="js/showcase.js" defer></script>
 </body>
 </html>

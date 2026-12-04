@@ -19,16 +19,29 @@
 
   const fileFor = (slug) => `resumes/daksh-shrivastav-${slug}.html`;
   const pdfFor = (slug) => `resumes/daksh-shrivastav-${slug}.pdf`;
-  // Single GET: distinguishes a definite 404 ("missing"), fetchable HTML
+  const htmlCache = new Map(); // href -> Promise<{ state, text? }>
+  // Single cached GET: distinguishes a definite 404 ("missing"), fetchable HTML
   // ("html"), and blocked/file:// requests ("opaque" — fall back to plain src).
-  const fetchResume = async (href) => {
-    try {
-      const res = await fetch(href);
-      if (!res.ok) return { state: "missing" };
-      return { state: "html", text: await res.text() };
-    } catch {
-      return { state: "opaque" };
+  const fetchResume = (href) => {
+    let pending = htmlCache.get(href);
+    if (!pending) {
+      pending = (async () => {
+        try {
+          const res = await fetch(href);
+          if (!res.ok) return { state: "missing" };
+          return { state: "html", text: await res.text() };
+        } catch {
+          return { state: "opaque" };
+        }
+      })();
+      htmlCache.set(href, pending);
     }
+    return pending;
+  };
+  const prefetch = (slug) => {
+    const conn = navigator.connection;
+    if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ""))) return;
+    fetchResume(fileFor(slug));
   };
 
   const PAPER_CSS = `<style>
@@ -263,5 +276,5 @@
     layout();
   };
 
-  window.FmResumeView = { open: openView, close: shell.close, fileFor, pdfFor };
+  window.FmResumeView = { open: openView, close: shell.close, fileFor, pdfFor, prefetch };
 })();

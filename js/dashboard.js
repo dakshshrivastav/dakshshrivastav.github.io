@@ -9,31 +9,118 @@
 // ?y=all). If that is unavailable, the graph falls back to a heatmap derived
 // from the official public events API. All API strings are set with textContent.
 (() => {
-const bootDashboard = () => {
-  const USER = "dakshshrivastav";
-  const API = `https://api.github.com/users/${USER}`;
-  const CONTRIB_API = `https://github-contributions-api.jogruber.de/v4/${USER}?y=all`;
-  const CACHE_KEY = "fm-github-dashboard";
-  const CACHE_TTL = 10 * 60 * 1000;
-  const PARTIAL_CACHE_TTL = 2 * 60 * 1000;
-  const FETCH_TIMEOUT = 8000;
-  const DAY = 86400000;
-  const BLOG_URL = "blog.html";
+const USER = "dakshshrivastav";
+const API = `https://api.github.com/users/${USER}`;
+const CONTRIB_API = `https://github-contributions-api.jogruber.de/v4/${USER}?y=all`;
+const CACHE_KEY = "fm-github-dashboard";
+const CACHE_TTL = 10 * 60 * 1000;
+const PARTIAL_CACHE_TTL = 2 * 60 * 1000;
+const FETCH_TIMEOUT = 8000;
+const DAY = 86400000;
+const BLOG_URL = "blog.html";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const inline = window.matchMedia("(max-width: 1099.98px)");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  // Social links — GitHub, LinkedIn and Twitter/X.
-  const SOCIALS = [
-    { name: "GitHub", handle: `@${USER}`, href: `https://github.com/${USER}`, icon: "github" },
-    { name: "LinkedIn", handle: "in/dakshshrivastav", href: "https://linkedin.com/in/dakshshrivastav", icon: "linkedin" },
-    { name: "Twitter", handle: "@dakshrivastav", href: "https://x.com/dakshrivastav", icon: "twitter" },
-  ];
-  const ICONS = {
-    github: '<svg viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>',
-    linkedin: '<svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>',
-    twitter: '<svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
+// Social links — GitHub, LinkedIn and Twitter/X.
+const SOCIALS = [
+  { name: "GitHub", handle: `@${USER}`, href: `https://github.com/${USER}`, icon: "github" },
+  { name: "LinkedIn", handle: "in/dakshshrivastav", href: "https://linkedin.com/in/dakshshrivastav", icon: "linkedin" },
+  { name: "Twitter", handle: "@dakshrivastav", href: "https://x.com/dakshrivastav", icon: "twitter" },
+];
+const ICONS = {
+  github: '<svg viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>',
+  linkedin: '<svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>',
+  twitter: '<svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
+};
+
+// ---- network + cache (shared across SPA swaps; kicked off immediately) ----
+const getJSON = async (url) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+  try {
+    const res = await fetch(url, { signal: controller.signal, headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(`API ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+};
+const isFresh = (entry) => {
+  if (!entry) return false;
+  const ttl = typeof entry.ttl === "number" ? entry.ttl : CACHE_TTL;
+  return typeof entry.ts === "number" && Date.now() - entry.ts <= ttl;
+};
+const readCache = () => {
+  try {
+    const data = JSON.parse(sessionStorage.getItem(CACHE_KEY));
+    return isFresh(data) ? data : null;
+  } catch { return null; }
+};
+const writeCache = (contrib, events, repos) => {
+  const entry = {
+    ts: Date.now(),
+    ttl: contrib && events && repos ? CACHE_TTL : PARTIAL_CACHE_TTL,
+    contrib,
+    events,
+    repos,
   };
+  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(entry)); } catch { /* unavailable */ }
+  return entry;
+};
 
+let prefetchedData = readCache();
+let prefetchedPromise = null;
+const getCachedData = () => {
+  if (isFresh(prefetchedData)) return prefetchedData;
+  prefetchedData = null;
+  return null;
+};
+const ensureFetch = () => {
+  const cached = getCachedData();
+  if (cached) return Promise.resolve(cached);
+  if (!prefetchedPromise) {
+    prefetchedPromise = Promise.allSettled([
+      getJSON(CONTRIB_API),
+      getJSON(`${API}/events/public?per_page=100`),
+      getJSON(`${API}/repos?per_page=100&sort=updated`),
+    ]).then(([contribRes, eventsRes, reposRes]) => {
+      const contrib = contribRes.status === "fulfilled" ? contribRes.value : null;
+      const events = eventsRes.status === "fulfilled" && Array.isArray(eventsRes.value) ? eventsRes.value : null;
+      const repos = reposRes.status === "fulfilled" && Array.isArray(reposRes.value) ? reposRes.value : null;
+      prefetchedPromise = null;
+      if (contrib || events || repos) {
+        prefetchedData = writeCache(contrib, events, repos);
+        return prefetchedData;
+      }
+      return { contrib, events, repos };
+    });
+  }
+  return prefetchedPromise;
+};
+
+let mountedHost = null;
+let activeRoot = null;
+let teardown = null;
+let mountGen = 0;
+
+const unmount = () => {
+  mountGen++;
+  teardown?.();
+  teardown = null;
+  activeRoot?.remove();
+  activeRoot = null;
+  mountedHost = null;
+};
+
+const mount = () => {
   const host = document.querySelector("[data-fm-dashboard-host]");
-  if (!host) return;
+  if (!host) { unmount(); return; }
+  if (host === mountedHost && activeRoot?.isConnected) return;
+  unmount();
+  mountedHost = host;
+  const gen = ++mountGen;
+  ensureFetch();
 
   // The obscure marker lives on each panel, not the host: an inline app card
   // is placed between panels while open (cards.js) and must stay outside the
@@ -108,8 +195,29 @@ const bootDashboard = () => {
     </section>
   `;
 
-  host.insertAdjacentHTML("beforeend", TEMPLATE);
-  const root = host.querySelector(".fm-dashboard");
+  const tpl = document.createElement("template");
+  tpl.innerHTML = TEMPLATE.trim();
+  const root = tpl.content.firstElementChild;
+  activeRoot = root;
+
+  // On desktop (>=1100px) the fixed dashboard mounts right after <main.home>
+  // so .home's entrance/exit transform never traps it as a containing block —
+  // letting it deal in immediately at 0ms instead of waiting 420ms. Inline
+  // (<1100px) it lives inside [data-fm-dashboard-host] in normal document flow.
+  const place = () => {
+    if (!root.isConnected && !host.isConnected) return;
+    if (inline.matches) {
+      if (root.parentNode !== host) host.replaceChildren(root);
+    } else {
+      const main = document.querySelector("main.home");
+      if (main && main.parentNode) {
+        if (root.parentNode !== main.parentNode || root.previousSibling !== main) main.after(root);
+      } else if (root.parentNode !== document.body) {
+        document.body.append(root);
+      }
+    }
+  };
+  place();
   const totalEl = root.querySelector("[data-fm-total]");
   const reposCountEl = root.querySelector("[data-fm-repos-count]");
   const starsEl = root.querySelector("[data-fm-stars]");
@@ -137,7 +245,6 @@ const bootDashboard = () => {
   const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const addDays = (d, n) => new Date(d.getTime() + n * DAY);
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   // ---- heatmap (one calendar year; fits the panel width, pans on phones) ----
   let allContribs = [];
@@ -235,10 +342,21 @@ const bootDashboard = () => {
 
   yearSelect.addEventListener("change", () => renderYear(yearSelect.value));
   let resizeTimer;
-  window.addEventListener("resize", () => {
+  const onResize = () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(layoutMonthLabels, 150);
-  });
+  };
+  const onInlineChange = () => {
+    place();
+    layoutMonthLabels();
+  };
+  window.addEventListener("resize", onResize, { passive: true });
+  inline.addEventListener?.("change", onInlineChange);
+  teardown = () => {
+    clearTimeout(resizeTimer);
+    window.removeEventListener("resize", onResize);
+    inline.removeEventListener?.("change", onInlineChange);
+  };
 
   const levelFor = (n) => (n === 0 ? 0 : n <= 2 ? 1 : n <= 5 ? 2 : n <= 9 ? 3 : 4);
 
@@ -341,31 +459,6 @@ const bootDashboard = () => {
   };
   const showSkeleton = () => chartMessage(el("div", "fm-skeleton fm-contrib__skeleton"));
 
-  // ---- network + cache ----
-  const getJSON = async (url) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
-    try {
-      const res = await fetch(url, { signal: controller.signal, headers: { Accept: "application/json" } });
-      if (!res.ok) throw new Error(`API ${res.status}`);
-      return await res.json();
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-  const readCache = () => {
-    try {
-      const data = JSON.parse(sessionStorage.getItem(CACHE_KEY));
-      const ttl = typeof data?.ttl === "number" ? data.ttl : CACHE_TTL;
-      if (!data || Date.now() - data.ts > ttl) return null;
-      return data;
-    } catch { return null; }
-  };
-  const writeCache = (contrib, events, repos) => {
-    const ttl = contrib && events && repos ? CACHE_TTL : PARTIAL_CACHE_TTL;
-    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), ttl, contrib, events, repos })); } catch { /* unavailable */ }
-  };
-
   const render = (contrib, events, repos) => {
     allContribs = contrib && Array.isArray(contrib.contributions) && contrib.contributions.length
       ? contrib.contributions
@@ -384,19 +477,12 @@ const bootDashboard = () => {
   };
 
   const load = async () => {
-    const cached = readCache();
+    const cached = getCachedData();
     if (cached) { render(cached.contrib, cached.events, cached.repos); return; }
     showSkeleton();
-    const [contribRes, eventsRes, reposRes] = await Promise.allSettled([
-      getJSON(CONTRIB_API),
-      getJSON(`${API}/events/public?per_page=100`),
-      getJSON(`${API}/repos?per_page=100&sort=updated`),
-    ]);
-    const contrib = contribRes.status === "fulfilled" ? contribRes.value : null;
-    const events = eventsRes.status === "fulfilled" && Array.isArray(eventsRes.value) ? eventsRes.value : null;
-    const repos = reposRes.status === "fulfilled" && Array.isArray(reposRes.value) ? reposRes.value : null;
-    if (contrib || events || repos) writeCache(contrib, events, repos);
-    render(contrib, events, repos);
+    const data = await ensureFetch();
+    if (gen !== mountGen) return;
+    render(data.contrib, data.events, data.repos);
   };
 
   renderPosts();
@@ -408,47 +494,18 @@ const bootDashboard = () => {
   window.FmReveal?.attachAll(".fm-dashboard__panels > .fm-panel", root);
 };
 
-// Mount after the page turnstile, not during it: .home's entrance animates a
-// transform, which makes it the containing block for the fixed dashboard and
-// collapses its box (left 720px + right clamp against a 680px-wide ancestor)
-// until the animation ends — the panels would deal themselves in invisibly,
-// then pop to full size. Waiting for fm-page-in lets them deal into a stable
-// viewport-positioned box instead.
-const dashboardHost = document.querySelector("[data-fm-dashboard-host]");
-const page = document.querySelector(".home");
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let booted = false;
-const boot = () => {
-  if (booted) return;
-  booted = true;
-  bootDashboard();
-};
-if (dashboardHost) {
-  if (!page || reduceMotion.matches) {
-    boot();
-  } else {
-    const timer = window.setTimeout(boot, 600); // safety net if animationend never fires
-    page.addEventListener("animationend", (event) => {
-      if (event.animationName === "fm-page-in") {
-        window.clearTimeout(timer);
-        boot();
-      }
-    });
-  }
+mount();
 
-  // bfcache restores replay the page turnstile (transitions.js); re-gate the
-  // dashboard so it doesn't collapse-and-pop, then deal the panels in again.
-  window.addEventListener("pageshow", (event) => {
-    if (!event.persisted || reduceMotion.matches || !booted) return;
-    dashboardHost.style.visibility = "hidden";
-    window.setTimeout(() => {
-      dashboardHost.style.visibility = "";
-      dashboardHost.querySelectorAll(".fm-dashboard__panels > .fm-panel").forEach((panel) => {
-        panel.style.animation = "none";
-        void panel.offsetWidth;
-        panel.style.animation = "";
-      });
-    }, 460); // page entrance (420ms) + a beat
-  });
-}
+// bfcache restores replay the page turnstile (transitions.js); replay the
+// panel deal-in alongside it.
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted || reduceMotion.matches || !activeRoot?.isConnected) return;
+  activeRoot.classList.remove("is-leaving");
+  const panels = activeRoot.querySelectorAll(".fm-dashboard__panels > .fm-panel");
+  panels.forEach((panel) => { panel.style.animation = "none"; });
+  void activeRoot.offsetWidth;
+  panels.forEach((panel) => { panel.style.animation = ""; });
+});
+
+window.FmDashboard = { mount, unmount };
 })();

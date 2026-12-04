@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f1f2f4">
   <meta name="color-scheme" content="light dark">
-  <script src="js/theme-init.js"></script>
   <title>Software portfolio — Daksh Shrivastav</title>
   <meta name="description" content="Software projects by Daksh Shrivastav.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#13141a":"#f1f2f4";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/resumes/*"}}]},"eagerness":"moderate"}]}</script>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet"></noscript>
 </head>
 <body>
   <div class="fm-ambient" aria-hidden="true">
@@ -23,17 +26,27 @@
   <a class="fm-skip-link" href="#main-content">Skip to content</a>
 
   <main class="home" id="main-content" tabindex="-1">
-    <header class="hero">
+    <header class="hero" data-fm-card-obscure="left">
       <div class="hero__copy">
         <a class="fm-back" href="index.html">← Home</a>
         <h1 class="fm-heading-xl">Software</h1>
-        <p class="fm-body-lg fm-muted">Code and things I’ve built.</p>
+        <p class="fm-body-lg fm-muted">Code, systems and things I’ve built. Interactive showcase — deeper write-ups dropping soon.</p>
       </div>
     </header>
 
-    <section class="fm-section" aria-labelledby="software-projects-heading">
+    <section class="fm-section" data-fm-card-obscure="left" aria-labelledby="software-showcase-heading">
       <div class="fm-section__head">
-        <h2 class="fm-heading-md" id="software-projects-heading">Projects</h2>
+        <h2 class="fm-heading-md" id="software-showcase-heading">Selected builds</h2>
+        <span class="fm-caption">Interactive architectures</span>
+      </div>
+      <div data-fm-showcase-list></div>
+    </section>
+
+    <div data-fm-showcase-host></div>
+
+    <section class="fm-section" data-fm-card-obscure="left" aria-labelledby="software-projects-heading">
+      <div class="fm-section__head">
+        <h2 class="fm-heading-md" id="software-projects-heading">Repositories &amp; links</h2>
       </div>
       <!-- fm:projects:start -->
       <div class="fm-tiles">
@@ -50,22 +63,144 @@
       <script type="application/json" id="fm-projects-source">[{"id":"traytrail","name":"TrayTrail","tagline":"Latest project","url":"https://github.com/dakshshrivastav/traytrail"}]</script>
     </section>
 
-    <section class="fm-section">
+    <section class="fm-section" data-fm-card-obscure="left">
       <p class="fm-caption">Want to talk? <a href="#contact-form" data-fm-contact-link>Send a message</a>.</p>
-      <div data-fm-contact-host></div>
     </section>
+    <div data-fm-contact-host></div>
 
-    <footer class="home-footer">
+    <footer class="home-footer" data-fm-card-obscure="left">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
       <div data-fm-theme-host></div>
     </footer>
+
+    <!-- Replace entries below (or add "image": "assets/...") when final write-ups are ready. -->
+    <script type="application/json" id="fm-showcase-data">{
+      "projects": [
+        {
+          "id": "traytrail",
+          "title": "TrayTrail",
+          "category": "Desktop",
+          "status": "Live · GitHub",
+          "tagline": "Lightweight system-tray utility built to stay out of the way.",
+          "summary": "Latest shipped project on GitHub. Placeholder architecture notes ready to be expanded with screenshots, implementation details, and release notes.",
+          "url": "https://github.com/dakshshrivastav/traytrail",
+          "linkLabel": "GitHub",
+          "blueprint": "tray",
+          "specs": [
+            { "label": "Platform", "value": "Desktop Tray" },
+            { "label": "Source", "value": "Open Source" },
+            { "label": "State", "value": "Live Repo" }
+          ],
+          "hotspots": [
+            { "x": 85, "y": 15, "label": "System tray anchor", "detail": "Lives quietly in the OS menu bar / tray with instant summon and zero taskbar clutter." },
+            { "x": 26, "y": 54, "label": "Local state & hooks", "detail": "Fast local persistence paired with lightweight background triggers and minimal memory footprint." },
+            { "x": 69, "y": 58, "label": "Zero-latency popover", "detail": "Keyboard-first list UI built for glanceable recall and immediate action." }
+          ],
+          "phases": [
+            { "name": "Core", "detail": "Replace with notes on the problem TrayTrail solves, platform stack, and core data model." },
+            { "name": "UX", "detail": "Replace with tray interaction polish, hotkey design, and startup/memory benchmarks." },
+            { "name": "Release", "detail": "Replace with packaging notes, changelog highlights, and roadmap items." }
+          ],
+          "problem": "Slot for TrayTrail's origin: the daily workflow friction that motivated building a native-feeling tray tool.",
+          "approach": "Slot for engineering decisions: architecture, language/runtime choice, and keeping resource usage negligible.",
+          "deliverables": "Slot for repository highlights, install instructions, and demo captures.",
+          "artifacts": ["Tray popover screenshot", "Architecture diagram", "Release / demo clip"]
+        },
+        {
+          "id": "ledger-core-api",
+          "title": "Ledger Core API",
+          "category": "Systems",
+          "status": "Skeleton · 02",
+          "tagline": "Idempotent double-entry posting engine and append-only event log.",
+          "summary": "Placeholder slot for a fintech systems build: strict double-entry invariants, idempotency keys on every write, and deterministic balance reconciliation.",
+          "blueprint": "api",
+          "specs": [
+            { "label": "Domain", "value": "Fintech Core" },
+            { "label": "Model", "value": "Double-Entry" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 19, "y": 33, "label": "Idempotent ingress", "detail": "Deduplicates retried payment writes safely using scoped client idempotency keys." },
+            { "x": 50, "y": 33, "label": "Posting engine", "detail": "Enforces zero-sum debit/credit invariants inside serializable database transactions." },
+            { "x": 81, "y": 33, "label": "Append-only event log", "detail": "Immutable audit trail enabling point-in-time balance replay and reconciliation." }
+          ],
+          "phases": [
+            { "name": "Schema", "detail": "Replace with account/journal/posting table schemas and concurrency isolation choices." },
+            { "name": "Engine", "detail": "Replace with idempotency semantics, failure modes, and invariant test suite notes." },
+            { "name": "Bench", "detail": "Replace with throughput numbers, latency percentiles, and API docs link." }
+          ],
+          "problem": "Slot for systems challenge: preventing double-spends, drift, and race conditions under concurrent retries.",
+          "approach": "Slot for backend architecture: immutable ledger rows, strict constraints, and replayable audit events.",
+          "deliverables": "Slot for OpenAPI spec, schema ERD, and benchmark report.",
+          "artifacts": ["Schema & invariant map", "Load test percentiles", "API reference link"]
+        },
+        {
+          "id": "zero-build-site",
+          "title": "Zero-Build Site Engine",
+          "category": "Web",
+          "status": "Skeleton · 03",
+          "tagline": "No-framework static SPA transitions, compositor motion, and local FS CMS.",
+          "summary": "Placeholder slot for web architecture: vanilla HTML/CSS/JS with DOMParser SPA swaps, View Transitions theme morphing, and a local-only File System Access publishing kit.",
+          "blueprint": "web",
+          "specs": [
+            { "label": "Build Step", "value": "None (0 deps)" },
+            { "label": "Motion", "value": "Compositor" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 27, "y": 44, "label": "Static HTML shell", "detail": "Pre-rendered root pages with inlined pre-paint theme init and speculationrules prefetch." },
+            { "x": 72, "y": 31, "label": "DOMParser SPA swap", "detail": "Intercepts internal links, loads missing page scripts in order, and preserves ambient drift." },
+            { "x": 72, "y": 70, "label": "Compositor-only UI", "detail": "Pointer reveal highlights, FLIP recovery, and recede waves run strictly on transform/opacity." }
+          ],
+          "phases": [
+            { "name": "Runtime", "detail": "Replace with script load-order graph, slot mounting pattern, and SPA swap lifecycle." },
+            { "name": "Motion", "detail": "Replace with performance profiling, reduced-motion handling, and container queries." },
+            { "name": "Tooling", "detail": "Replace with File System Access publishing workflow and embedded JSON source design." }
+          ],
+          "problem": "Slot for architecture goal: full SPA feel and local publishing without build chains, bundlers, or hosted backends.",
+          "approach": "Slot for implementation: plain static files, shared window.Fm* contracts, and progressive enhancement.",
+          "deliverables": "Slot for Lighthouse/performance captures and architectural notes.",
+          "artifacts": ["Performance trace", "SPA swap sequence", "Local CMS capture"]
+        },
+        {
+          "id": "dev-cli-utility",
+          "title": "Dev Workflow CLI",
+          "category": "Tooling",
+          "status": "Skeleton · 04",
+          "tagline": "Fast, dependency-light command-line tool for repeatable local checks.",
+          "summary": "Placeholder slot for a developer-tooling build: crisp stdin/stdout pipelines, watch mode, structured exit codes, and predictable scriptable output.",
+          "blueprint": "cli",
+          "specs": [
+            { "label": "Interface", "value": "CLI / Unix" },
+            { "label": "Runtime", "value": "Fast Startup" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 28, "y": 35, "label": "Command ergonomics", "detail": "Predictable flags, machine-readable output modes, and clear human diagnostics." },
+            { "x": 50, "y": 76, "label": "Transform pipeline", "detail": "Streaming parse → validate → emit stages with zero hidden global state." },
+            { "x": 79, "y": 76, "label": "Deterministic exits", "detail": "Script-friendly exit codes designed to compose cleanly in shell and CI pipelines." }
+          ],
+          "phases": [
+            { "name": "Design", "detail": "Replace with CLI grammar, flag design, and error message philosophy." },
+            { "name": "Pipeline", "detail": "Replace with parser/processor internals and edge-case test fixtures." },
+            { "name": "Dist", "detail": "Replace with binary/package distribution notes and usage examples." }
+          ],
+          "problem": "Slot for developer pain point: repetitive manual checks that belong in a sub-100ms CLI command.",
+          "approach": "Slot for tool design: composable stdin/stdout interface, clear defaults, and zero bloat.",
+          "deliverables": "Slot for usage recordings, benchmarks, and repository link.",
+          "artifacts": ["Terminal recording", "Pipeline diagram", "Repository & docs link"]
+        }
+      ]
+    }</script>
   </main>
 
   <script src="js/theme-control.js" defer></script>
   <script src="js/cards.js" defer></script>
+  <script src="js/dom.js" defer></script>
   <script src="js/contact-form.js" defer></script>
   <script src="js/transitions.js" defer></script>
   <script src="js/ambient.js" defer></script>
   <script src="js/reveal.js" defer></script>
+  <script src="js/showcase.js" defer></script>
 </body>
 </html>

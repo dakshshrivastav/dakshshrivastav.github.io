@@ -66,52 +66,68 @@
     </form>
   `;
 
-  const host = document.querySelector("[data-fm-contact-host]");
-  if (!host) return;
+  let mountedHost = null;
+  let form = null;
+  let card = null;
 
-  host.insertAdjacentHTML("beforeend", TEMPLATE);
-  const form = host.querySelector(".fm-app-form");
-  const status = form.querySelector("[data-fm-app-status]");
+  const mount = () => {
+    const host = document.querySelector("[data-fm-contact-host]");
+    if (host && host === mountedHost && host.isConnected) return;
+    card?.destroy?.();
+    card = null;
+    form = null;
+    mountedHost = null;
+    if (!host) return;
 
-  // The shared card shell (cards.js) owns the turnstile open/close, focus
-  // return, aria-expanded and cross-card coordination; this component only
-  // supplies its markup and the per-open status reset.
-  const card = window.FmCards.create({
-    id: "contact",
-    node: form,
-    closeSelector: "[data-fm-app-form-close]",
-    focusSelector: "input, select, textarea",
-    onOpen: () => {
-      if (status) {
-        status.hidden = true;
-        status.textContent = "";
-        delete status.dataset.state;
-      }
-    },
-  });
+    mountedHost = host;
+    host.innerHTML = TEMPLATE;
+    form = host.querySelector(".fm-app-form");
+    const status = form.querySelector("[data-fm-app-status]");
 
-  // UI-only: validate and show a placeholder status. No network request.
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!form.reportValidity()) return;
-    if (status) {
-      status.textContent = "Preview only — the send handler isn’t connected yet.";
-      status.dataset.state = "sending";
-      status.hidden = false;
-    }
-  });
-
-  // Wire triggers: the launch button and any in-place "send a message" link.
-  document.querySelectorAll('[data-fm-app-open="contact-form"]').forEach((button) => {
-    button.addEventListener("click", () => card.open(button));
-  });
-  document.querySelectorAll("[data-fm-contact-link]").forEach((link) => {
-    link.addEventListener("click", (event) => {
-      event.preventDefault();
-      card.open(link);
+    // The shared card shell (cards.js) owns the turnstile open/close, focus
+    // return, aria-expanded and cross-card coordination; this component only
+    // supplies its markup and the per-open status reset.
+    card = window.FmCards.create({
+      id: "contact",
+      node: form,
+      closeSelector: "[data-fm-app-form-close]",
+      focusSelector: "input, select, textarea",
+      onOpen: () => {
+        if (status) {
+          status.hidden = true;
+          status.textContent = "";
+          delete status.dataset.state;
+        }
+      },
     });
+
+    // UI-only: validate and show a placeholder status. No network request.
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      if (status) {
+        status.textContent = "Preview only — the send handler isn’t connected yet.";
+        status.dataset.state = "sending";
+        status.hidden = false;
+      }
+    });
+  };
+
+  // Delegated triggers so SPA-swapped pages work without rebinding listeners.
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest?.('[data-fm-app-open="contact-form"]');
+    if (btn) { card?.open(btn); return; }
+    const link = event.target.closest?.("[data-fm-contact-link]");
+    if (link) { event.preventDefault(); card?.open(link); }
   });
+
+  mount();
 
   // Public API so the component can be opened independently from anywhere.
-  window.FmContactForm = { open: card.open, close: card.close, form };
+  window.FmContactForm = {
+    open: (trigger) => card?.open(trigger),
+    close: () => card?.close(),
+    mount,
+    get form() { return form; },
+  };
 })();

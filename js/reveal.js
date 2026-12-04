@@ -55,7 +55,10 @@ window.FmReveal = (() => {
     let raf = 0;
     let px = 0;
     let py = 0;
-    const clearRect = () => { rect = null; };
+    const clearRect = () => {
+      if (!host.isConnected) invalidators.delete(clearRect);
+      rect = null;
+    };
     const paint = () => {
       raf = 0;
       if (reduce.matches) return;

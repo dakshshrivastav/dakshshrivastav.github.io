@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f1f2f4">
   <meta name="color-scheme" content="light dark">
-  <script src="js/theme-init.js"></script>
   <title>Hardware portfolio — Daksh Shrivastav</title>
   <meta name="description" content="Hardware builds by Daksh Shrivastav.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#13141a":"#f1f2f4";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/resumes/*"}}]},"eagerness":"moderate"}]}</script>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet"></noscript>
 </head>
 <body>
   <div class="fm-ambient" aria-hidden="true">
@@ -23,30 +26,160 @@
   <a class="fm-skip-link" href="#main-content">Skip to content</a>
 
   <main class="home" id="main-content" tabindex="-1">
-    <header class="hero">
+    <header class="hero" data-fm-card-obscure="left">
       <div class="hero__copy">
         <a class="fm-back" href="index.html">← Home</a>
         <h1 class="fm-heading-xl">Hardware</h1>
-        <p class="fm-body-lg fm-muted">Physical builds and experiments.</p>
+        <p class="fm-body-lg fm-muted">Physical builds and experiments. Skeleton showcase — build logs dropping soon.</p>
       </div>
     </header>
 
-    <section class="fm-section">
-      <p class="fm-body-lg">Nothing here yet — this portfolio is coming soon.</p>
-      <p class="fm-caption">Check back later, or <a href="#contact-form" data-fm-contact-link>send a message</a>.</p>
-      <div data-fm-contact-host></div>
+    <section class="fm-section" data-fm-card-obscure="left" aria-labelledby="hardware-showcase-heading">
+      <div class="fm-section__head">
+        <h2 class="fm-heading-md" id="hardware-showcase-heading">Bench builds</h2>
+        <span class="fm-caption">Interactive schematics</span>
+      </div>
+      <div data-fm-showcase-list></div>
     </section>
 
-    <footer class="home-footer">
+    <div data-fm-showcase-host></div>
+
+    <section class="fm-section" data-fm-card-obscure="left">
+      <p class="fm-caption">Building something physical? <a href="#contact-form" data-fm-contact-link>Send a message</a>.</p>
+    </section>
+    <div data-fm-contact-host></div>
+
+    <footer class="home-footer" data-fm-card-obscure="left">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
       <div data-fm-theme-host></div>
     </footer>
+
+    <!-- Replace entries below (or add "image": "assets/...") when final build logs and photos are ready. -->
+    <script type="application/json" id="fm-showcase-data">{
+      "projects": [
+        {
+          "id": "desk-macro-deck",
+          "title": "Desk Macro Deck",
+          "category": "Embedded",
+          "status": "Skeleton · 01",
+          "tagline": "Low-profile rotary + switch controller over USB-C.",
+          "summary": "Placeholder slot for a custom PCB & firmware build: compact 2×3 mechanical switch matrix, detented rotary encoder, and clean 2-layer routing.",
+          "blueprint": "pcb",
+          "specs": [
+            { "label": "Controller", "value": "RP2040 / MCU" },
+            { "label": "Board", "value": "2-Layer PCB" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 24, "y": 44, "label": "Microcontroller core", "detail": "QFN MCU footprint with direct USB-C D+/D- differential routing and reset header." },
+            { "x": 54, "y": 46, "label": "2×3 switch matrix", "detail": "Hot-swap sockets with per-key diodes arranged on a standard 19.05mm pitch." },
+            { "x": 79, "y": 46, "label": "Rotary encoder", "detail": "Hardware-debounced quadrature encoder with integrated push switch for mode cycling." }
+          ],
+          "phases": [
+            { "name": "Schematic", "detail": "Replace with KiCad schematic decisions, BOM part numbers, and power protection notes." },
+            { "name": "Layout", "detail": "Replace with PCB stackup, ground plane strategy, and fabrication tolerances." },
+            { "name": "Firmware", "detail": "Replace with keymap architecture, HID descriptors, and bench test photos." }
+          ],
+          "problem": "Slot for build motivation: replacing clunky shortcut chords with a single quiet, tactile desk instrument.",
+          "approach": "Slot for electrical & firmware architecture: keep the BOM minimal, route cleanly on two layers, and flash over USB.",
+          "deliverables": "Slot for Gerbers, KiCad files, firmware repo link, and assembled desk photography.",
+          "artifacts": ["KiCad schematic capture", "Assembled PCB photo", "Firmware & BOM link"]
+        },
+        {
+          "id": "machined-enclosure",
+          "title": "Machined Desk Enclosure",
+          "category": "Enclosures",
+          "status": "Skeleton · 02",
+          "tagline": "Minimal chamfered housing with flush fasteners and tight tolerances.",
+          "summary": "Placeholder slot for mechanical CAD & fabrication: orthographic wall-thickness study, internal mounting bosses, and flush port alignment.",
+          "blueprint": "enclosure",
+          "specs": [
+            { "label": "Fabrication", "value": "CNC / 3D Print" },
+            { "label": "Tolerance", "value": "±0.1 mm" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 18, "y": 29, "label": "Corner bosses", "detail": "Four M2.5 brass heat-set / threaded standoffs aligned directly to PCB mounting holes." },
+            { "x": 50, "y": 76, "label": "Flush USB-C cutout", "detail": "Recessed connector pocket sized for standard overmolded cables without wobble." },
+            { "x": 84, "y": 54, "label": "2.4mm perimeter wall", "detail": "Rigid unibody wall with 45° outer chamfer to sit cleanly on the desk plane." }
+          ],
+          "phases": [
+            { "name": "CAD", "detail": "Replace with parametric CAD screenshots, draft angles, and clearance stackups." },
+            { "name": "Fit Check", "detail": "Replace with test prints, caliper measurements, and revision adjustments." },
+            { "name": "Finish", "detail": "Replace with surface finish notes, assembly photos, and STEP downloads." }
+          ],
+          "problem": "Slot for mechanical brief: housing electronics cleanly without exposed seams, rattle, or oversized bezels.",
+          "approach": "Slot for CAD strategy: parametric clearances tied directly to the PCB outline and connector height.",
+          "deliverables": "Slot for STEP files, orthographic drawings, and finished enclosure photos.",
+          "artifacts": ["CAD orthographic export", "Test-fit print photo", "Final assembled shot"]
+        },
+        {
+          "id": "eink-telemetry-tile",
+          "title": "E-Ink Status Display",
+          "category": "Embedded",
+          "status": "Skeleton · 03",
+          "tagline": "Ultra-low-power ambient telemetry tile on e-paper.",
+          "summary": "Placeholder slot for a battery-powered display build: 2.9-inch e-paper panel over SPI, deep-sleep wake schedule, and crisp high-contrast typography.",
+          "blueprint": "module",
+          "specs": [
+            { "label": "Display", "value": "2.9\" E-Paper" },
+            { "label": "Sleep Draw", "value": "~18 µA" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 32, "y": 46, "label": "Active e-paper matrix", "detail": "Bistable 296×128 display holds crisp typography with zero draw between refreshes." },
+            { "x": 76, "y": 31, "label": "SPI controller block", "detail": "Wakes on RTC interval, pulls compact JSON payload, renders partial update, and sleeps." },
+            { "x": 76, "y": 69, "label": "Battery & LDO stage", "detail": "Low-quiescent regulator paired with LiPo cell targeting multi-month runtime." }
+          ],
+          "phases": [
+            { "name": "Power", "detail": "Replace with current-draw measurements across Wi-Fi wake, refresh, and deep sleep." },
+            { "name": "Display", "detail": "Replace with partial-refresh tuning, dithering, and font bitmap pipeline." },
+            { "name": "Housing", "detail": "Replace with desk stand build and long-term battery life results." }
+          ],
+          "problem": "Slot for project goal: glancing at daily metrics without adding another glowing backlit screen to the desk.",
+          "approach": "Slot for system architecture: optimize wake window and quiescent current so charging is rare.",
+          "deliverables": "Slot for wiring diagram, power profile graph, and firmware repository.",
+          "artifacts": ["Power profiler trace", "E-paper close-up", "Firmware repo link"]
+        },
+        {
+          "id": "sensor-test-rig",
+          "title": "Sensor Test Rig",
+          "category": "Prototypes",
+          "status": "Skeleton · 04",
+          "tagline": "Modular benchtop fixture for rapid I2C/UART sensor bring-up.",
+          "summary": "Placeholder slot for a lab/prototyping build: dedicated 3V3 power rail, labeled probe test points, and repeatable logic-analyzer capture headers.",
+          "blueprint": "rig",
+          "specs": [
+            { "label": "Buses", "value": "I2C / UART" },
+            { "label": "Logic", "value": "3.3V Rail" },
+            { "label": "State", "value": "Placeholder" }
+          ],
+          "hotspots": [
+            { "x": 28, "y": 30, "label": "Regulated bus rail", "detail": "Clean 3.3V supply with selectable pull-ups for fast I2C module swapping." },
+            { "x": 72, "y": 30, "label": "Probe header TP1–TP4", "detail": "Dedicated scope and logic-analyzer pins keep bench leads out of the breadboard." },
+            { "x": 50, "y": 70, "label": "400kHz signal capture", "detail": "Repeatable clock/data verification before committing a sensor circuit to PCB." }
+          ],
+          "phases": [
+            { "name": "Bench", "detail": "Replace with fixture wiring layout, rail decoupling, and connector pinout." },
+            { "name": "Capture", "detail": "Replace with logic analyzer traces and bus timing checks." },
+            { "name": "Notes", "detail": "Replace with lessons learned and reusable bring-up checklist." }
+          ],
+          "problem": "Slot for lab friction: fragile jumper wires and flaky power rails slow down every new sensor bring-up.",
+          "approach": "Slot for fixture design: standardize connectors, probe loops, and pull-up switches on one rigid base.",
+          "deliverables": "Slot for pinout chart, bench photos, and capture screenshots.",
+          "artifacts": ["Bench fixture photo", "Logic capture screenshot", "Pinout diagram"]
+        }
+      ]
+    }</script>
   </main>
 
   <script src="js/theme-control.js" defer></script>
   <script src="js/cards.js" defer></script>
+  <script src="js/dom.js" defer></script>
   <script src="js/contact-form.js" defer></script>
   <script src="js/transitions.js" defer></script>
   <script src="js/ambient.js" defer></script>
+  <script src="js/reveal.js" defer></script>
+  <script src="js/showcase.js" defer></script>
 </body>
 </html>

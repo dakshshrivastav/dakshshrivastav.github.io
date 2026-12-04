@@ -41,6 +41,13 @@
     }
   });
 
+  const reset = () => {
+    for (const entry of [...open.values()]) entry.forceClose?.();
+    open.clear();
+    document.body.style.overflowAnchor = "";
+    syncInert();
+  };
+
   const create = ({ id, node, closeSelector, focusSelector, onOpen, onClose, inlineAnchor, area = "right", closeAnimation = "fm-metro-app-close" }) => {
     let activeTrigger = null;
     let flipGen = 0;
@@ -54,19 +61,30 @@
       const anchor = open.has(id) && inline.matches ? inlineAnchor?.(activeTrigger) : null;
       if (anchor && anchor.parentNode) {
         if (node.parentNode !== anchor.parentNode || node.previousSibling !== anchor) anchor.after(node);
-      } else if (node.parentNode !== slot.parent || node.nextSibling !== slot.next) {
+      } else if (slot.parent?.isConnected && (node.parentNode !== slot.parent || node.nextSibling !== slot.next)) {
         slot.parent.insertBefore(node, slot.next);
       }
     };
-    inline.addEventListener?.("change", () => {
+    const onInlineChange = () => {
       syncInert();
       if (!open.has(id)) return;
       place();
       // Crossing into the inline flow while open can leave the card off-screen.
       if (inline.matches) node.scrollIntoView({ block: "nearest" });
-    });
+    };
+    inline.addEventListener?.("change", onInlineChange);
     const setExpanded = (value) => {
       if (activeTrigger?.hasAttribute("aria-expanded")) activeTrigger.setAttribute("aria-expanded", value);
+    };
+    const forceClose = () => {
+      cancelPendingClose?.();
+      cancelPendingClose = null;
+      open.delete(id);
+      setExpanded("false");
+      node.hidden = true;
+      node.classList.remove("is-opening", "is-closing");
+      place();
+      onClose?.();
     };
     const finishClose = () => {
       cancelPendingClose?.();
@@ -142,7 +160,7 @@
       if (activeTrigger && activeTrigger !== nextTrigger) setExpanded("false");
       activeTrigger = nextTrigger;
       open.delete(id);
-      open.set(id, { area, close: closeCard });
+      open.set(id, { area, close: closeCard, forceClose });
       place();
       node.hidden = false;
       node.classList.remove("is-closing", "is-opening");
@@ -190,18 +208,28 @@
       node.addEventListener("animationend", onEnd);
     };
 
+    const onOtherOpen = (event) => {
+      if (event.detail.area === area && event.detail.id !== id && !node.hidden) closeCard();
+    };
+    const onReduceChange = (event) => {
+      if (event.matches && node.classList.contains("is-closing")) finishClose();
+    };
     if (closeSelector) {
       node.querySelectorAll(closeSelector).forEach((button) => button.addEventListener("click", closeCard));
     }
-    document.addEventListener("fm-card-open", (event) => {
-      if (event.detail.area === area && event.detail.id !== id && !node.hidden) closeCard();
-    });
-    reduceMotion.addEventListener?.("change", (event) => {
-      if (event.matches && node.classList.contains("is-closing")) finishClose();
-    });
+    document.addEventListener("fm-card-open", onOtherOpen);
+    reduceMotion.addEventListener?.("change", onReduceChange);
 
-    return { open: openCard, close: closeCard };
+    const destroy = () => {
+      forceClose();
+      syncInert();
+      inline.removeEventListener?.("change", onInlineChange);
+      document.removeEventListener("fm-card-open", onOtherOpen);
+      reduceMotion.removeEventListener?.("change", onReduceChange);
+    };
+
+    return { open: openCard, close: closeCard, destroy };
   };
 
-  window.FmCards = { create };
+  window.FmCards = { create, reset };
 })();

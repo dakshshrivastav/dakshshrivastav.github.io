@@ -14,7 +14,7 @@
   if (!orbs.length) return;
 
   // --- Colour morph from the previous page -------------------------------
-  const target = root.dataset.ambientTarget || root.dataset.ambient;
+  let target = root.dataset.ambientTarget || root.dataset.ambient;
   try { sessionStorage.removeItem("fm-ambient-from"); } catch { /* storage unavailable */ }
   if (target && root.dataset.ambient !== target) {
     // Previous palette is the first-paint style; switching to our own on the
@@ -59,4 +59,15 @@
     if (target) root.dataset.ambient = target;
     settle();
   });
+  // SPA page swap: morph seamlessly to the next palette and throw a fresh surge
+  // without interrupting the continuous CSS orb drift.
+  const transition = (nextAmbient) => {
+    if (!nextAmbient) return;
+    target = nextAmbient;
+    root.dataset.ambientTarget = nextAmbient;
+    root.dataset.ambient = nextAmbient;
+    settle();
+  };
+
+  window.FmAmbient = { transition };
 })();
