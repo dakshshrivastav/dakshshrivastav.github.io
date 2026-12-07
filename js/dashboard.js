@@ -8,13 +8,27 @@
 // the public, CORS-enabled contributions proxy (github-contributions-api.jogruber.de,
 // ?y=all). If that is unavailable, the graph falls back to a heatmap derived
 // from the official public events API. All API strings are set with textContent.
+//
+// Repos/stats/events come from api.github.com, whose unauthenticated quota
+// (60 req/hr per egress IP) is easily exhausted on shared/VPN/CGNAT exits —
+// that failure mode rendered "—" tiles and a blank contributed-to line.
+// Defence in depth, per piece of data: api.github.com → ungh.cc proxy
+// (repos only, CORS-enabled) → persistent localStorage cache (stale pieces
+// are kept and never overwritten by a failed fetch) → the bundled snapshot
+// in js/github-snapshot.js. A piece therefore only ever shows a placeholder
+// if literally every source has failed and no snapshot is loaded.
 (() => {
 const USER = "dakshshrivastav";
 const API = `https://api.github.com/users/${USER}`;
 const CONTRIB_API = `https://github-contributions-api.jogruber.de/v4/${USER}?y=all`;
+// Fallback for the repos list/stats when api.github.com is rate-limited:
+// ungh.cc is a public, CORS-enabled GitHub proxy (same trust shape as the
+// contributions proxy above). It has no events endpoint, so events/contributed
+// fall back to cache/snapshot instead.
+const UNGH_REPOS_API = `https://ungh.cc/users/${USER}/repos`;
 const CACHE_KEY = "fm-github-dashboard";
-const CACHE_TTL = 10 * 60 * 1000;
-const PARTIAL_CACHE_TTL = 2 * 60 * 1000;
+const CACHE_TTL = 24 * 60 * 60 * 1000;
+const PARTIAL_CACHE_TTL = 5 * 60 * 1000;
 const FETCH_TIMEOUT = 8000;
 const DAY = 86400000;
 const BLOG_URL = "blog.html";
@@ -51,23 +65,38 @@ const isFresh = (entry) => {
   const ttl = typeof entry.ttl === "number" ? entry.ttl : CACHE_TTL;
   return typeof entry.ts === "number" && Date.now() - entry.ts <= ttl;
 };
+// Persistent (localStorage, not sessionStorage) so a good fetch survives
+// across visits: on later rate-limited visits the stale pieces below are
+// rendered instead of placeholders. Legacy sessionStorage entries from the
+// previous scheme are still read once.
 const readCache = () => {
   try {
-    const data = JSON.parse(sessionStorage.getItem(CACHE_KEY));
-    return isFresh(data) ? data : null;
+    const raw = localStorage.getItem(CACHE_KEY) || sessionStorage.getItem(CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 };
+// Merge fresh results over whatever is stored: a failed fetch (null piece)
+// must never overwrite a previously good piece with nothing.
 const writeCache = (contrib, events, repos) => {
+  const prev = readCache() || {};
   const entry = {
     ts: Date.now(),
-    ttl: contrib && events && repos ? CACHE_TTL : PARTIAL_CACHE_TTL,
-    contrib,
-    events,
-    repos,
+    contrib: contrib ?? prev.contrib ?? null,
+    events: events ?? prev.events ?? null,
+    repos: repos ?? prev.repos ?? null,
   };
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(entry)); } catch { /* unavailable */ }
+  entry.ttl = entry.contrib && entry.events && entry.repos ? CACHE_TTL : PARTIAL_CACHE_TTL;
+  const hasAny = entry.contrib || entry.events || entry.repos;
+  try {
+    if (hasAny) localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+    else localStorage.removeItem(CACHE_KEY);
+  } catch { /* unavailable */ }
   return entry;
 };
+// Bundled last-resort snapshot (js/github-snapshot.js, loaded before this
+// file on index.html). Read lazily so a missing/late script degrades to
+// placeholders rather than throwing.
+const snapshot = () => window.FmGithubSnapshot || null;
 
 let prefetchedData = readCache();
 let prefetchedPromise = null;
@@ -80,20 +109,32 @@ const ensureFetch = () => {
   const cached = getCachedData();
   if (cached) return Promise.resolve(cached);
   if (!prefetchedPromise) {
+    // Repos with proxy fallback: api.github.com 403s (rate limit) are the
+    // common case on shared egress IPs, and ungh.cc has its own quota/cache.
+    // Mapped to the REST shape ({stargazers_count}) renderStats consumes.
+    const fetchRepos = async () => {
+      try {
+        return await getJSON(`${API}/repos?per_page=100&sort=updated`);
+      } catch {
+        const data = await getJSON(UNGH_REPOS_API);
+        if (!Array.isArray(data?.repos)) throw new Error("ungh repos shape");
+        return data.repos.map((r) => ({ name: r.repo, stargazers_count: r.stars || 0 }));
+      }
+    };
     prefetchedPromise = Promise.allSettled([
       getJSON(CONTRIB_API),
       getJSON(`${API}/events/public?per_page=100`),
-      getJSON(`${API}/repos?per_page=100&sort=updated`),
+      fetchRepos(),
     ]).then(([contribRes, eventsRes, reposRes]) => {
       const contrib = contribRes.status === "fulfilled" ? contribRes.value : null;
       const events = eventsRes.status === "fulfilled" && Array.isArray(eventsRes.value) ? eventsRes.value : null;
       const repos = reposRes.status === "fulfilled" && Array.isArray(reposRes.value) ? reposRes.value : null;
       prefetchedPromise = null;
-      if (contrib || events || repos) {
-        prefetchedData = writeCache(contrib, events, repos);
-        return prefetchedData;
-      }
-      return { contrib, events, repos };
+      // writeCache merges over any stored pieces, so `entry` may hold stale
+      // good data for pieces whose fresh fetch just failed — render that.
+      const entry = writeCache(contrib, events, repos);
+      prefetchedData = entry.contrib || entry.events || entry.repos ? entry : null;
+      return entry;
     });
   }
   return prefetchedPromise;
@@ -164,7 +205,7 @@ const mount = () => {
             <div class="fm-contrib__days" aria-hidden="true">
               <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
             </div>
-            <div class="fm-contrib__scroll">
+            <div class="fm-contrib__plot">
               <div class="fm-contrib__months" data-fm-months aria-hidden="true"></div>
               <div class="fm-contrib__cells" data-fm-cells role="img" aria-label="Contribution heatmap"></div>
             </div>
@@ -246,7 +287,7 @@ const mount = () => {
   const addDays = (d, n) => new Date(d.getTime() + n * DAY);
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-  // ---- heatmap (one calendar year; fits the panel width, pans on phones) ----
+  // ---- heatmap (one full calendar year; always scaled to fit the panel) ----
   let allContribs = [];
   let currentYear = String(new Date().getFullYear());
 
@@ -269,7 +310,10 @@ const mount = () => {
     const jan1 = startOfDay(new Date(y, 0, 1));
     const dec31 = startOfDay(new Date(y, 11, 31));
     const today = startOfDay(new Date());
-    const end = dec31 < today ? dec31 : today; // current year stops at today
+    // Always lay out the full calendar year (52–53 weeks), even for the
+    // current year: future days render "empty" below. The chart's width
+    // and cell size therefore stay constant all year instead of growing
+    // a week at a time — and the fit-to-panel tracks never overflow.
     const start = addDays(jan1, -jan1.getDay()); // grid starts on the Sunday on/before Jan 1
 
     cellsEl.style.display = "";
@@ -280,7 +324,7 @@ const mount = () => {
     const cellsFrag = document.createDocumentFragment();
     let prevMonth = -1;
     let weeks = 0;
-    for (let ws = start; ws <= end; ws = addDays(ws, 7)) {
+    for (let ws = start; ws <= dec31; ws = addDays(ws, 7)) {
       weeks++;
       let labelMonth = -1;
       for (let d = 0; d < 7; d++) {
@@ -309,9 +353,9 @@ const mount = () => {
     }
     monthsEl.replaceChildren(monthsFrag);
     cellsEl.replaceChildren(cellsFrag);
-    // --contrib-cell-min is 0 on wide screens (fit the panel) and 8px on
-    // phones, where the chart scrolls instead of squeezing cells to ~3px.
-    const cols = `repeat(${weeks}, minmax(var(--contrib-cell-min, 0px), 1fr))`;
+    // minmax(0, 1fr) at every width: the full year always fits the panel,
+    // with no minimum cell size and no horizontal scrolling/panning.
+    const cols = `repeat(${weeks}, minmax(0, 1fr))`;
     cellsEl.style.gridTemplateColumns = cols;
     monthsEl.style.gridTemplateColumns = cols;
     totalEl.textContent = String(total);
@@ -383,19 +427,13 @@ const mount = () => {
     return out;
   };
 
-  const renderRepos = (events) => {
-    if (!events || events.length === 0) { reposEl.replaceChildren(); return; }
-    const counts = new Map();
-    for (const ev of events) {
-      const name = ev.repo?.name;
-      if (name) counts.set(name, (counts.get(name) || 0) + 1);
-    }
-    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-    if (ranked.length === 0) { reposEl.replaceChildren(); return; }
+  // "Contributed to <top 3> and N other repositories" from ranked full names
+  // ("owner/repo"). Shared by the live events path and the snapshot fallback.
+  const renderContributed = (names) => {
     const frag = document.createDocumentFragment();
     frag.append(el("span", null, "Contributed to "));
-    const top = ranked.slice(0, 3);
-    top.forEach(([name], i) => {
+    const top = names.slice(0, 3);
+    top.forEach((name, i) => {
       const a = el("a", null, name.split("/")[1] || name);
       a.href = `https://github.com/${name}`;
       a.target = "_blank";
@@ -403,14 +441,39 @@ const mount = () => {
       frag.append(a);
       if (i < top.length - 1) frag.append(el("span", null, ", "));
     });
-    const rest = ranked.length - top.length;
+    const rest = names.length - top.length;
     if (rest > 0) frag.append(el("span", null, ` and ${rest} other repositor${rest === 1 ? "y" : "ies"}`));
     reposEl.replaceChildren(frag);
     settle(reposEl);
   };
 
+  const renderRepos = (events) => {
+    let names = [];
+    if (events && events.length) {
+      const counts = new Map();
+      for (const ev of events) {
+        const name = ev.repo?.name;
+        if (name) counts.set(name, (counts.get(name) || 0) + 1);
+      }
+      names = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+    }
+    // No usable events (API rate-limited/unavailable and no cached copy):
+    // fall back to the bundled snapshot instead of blanking the line.
+    if (names.length === 0) names = snapshot()?.contributed || [];
+    if (names.length === 0) { reposEl.replaceChildren(); return; }
+    renderContributed(names);
+  };
+
   const renderStats = (repos) => {
-    if (!repos) { reposCountEl.textContent = "—"; starsEl.textContent = "—"; return; }
+    if (!repos) {
+      const snap = snapshot();
+      if (snap) {
+        reposCountEl.textContent = String(snap.reposCount);
+        starsEl.textContent = String(snap.stars);
+        return;
+      }
+      reposCountEl.textContent = "—"; starsEl.textContent = "—"; return;
+    }
     const n = repos.length;
     reposCountEl.textContent = n >= 100 ? "100+" : String(n);
     starsEl.textContent = String(repos.reduce((s, r) => s + (r.stargazers_count || 0), 0));

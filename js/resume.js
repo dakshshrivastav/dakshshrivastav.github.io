@@ -44,8 +44,8 @@
         </div>
         <div class="fm-resume__detail-actions">
           <div class="fm-row fm-resume__actions" data-fm-resume-actions>
-            <a class="fm-btn fm-btn--primary" data-fm-resume-download download>Download</a>
-            <a class="fm-btn" data-fm-resume-tab target="_blank" rel="noopener">Open in new tab</a>
+            <a class="fm-btn fm-btn--primary" href="resumes/daksh-shrivastav-general.pdf" data-fm-resume-download download>Download</a>
+            <a class="fm-btn" href="resumes/daksh-shrivastav-general.pdf" data-fm-resume-tab target="_blank" rel="noopener">Open in new tab</a>
           </div>
           <p class="fm-note fm-resume__missing" data-fm-resume-missing hidden></p>
         </div>

@@ -71,10 +71,6 @@
   --area-inset-y: clamp(24px, 5vh, 56px);
   --area-inset-x: clamp(24px, 5vw, 72px);
   --area-column: 640px;
-  /* Minimum heatmap cell width; 0 = fit the panel. Narrow panels raise it
-     (section 13 container query) and the chart pans instead of squeezing
-     cells to ~3px. */
-  --contrib-cell-min: 0px;
   --radius: 0px;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -1409,14 +1405,17 @@ a.fm-tile {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px;
 }
-/* Months and cells share one container so phones can pan the year
-   horizontally while the day labels stay put. */
-.fm-contrib__scroll {
+/* Months and cells share one plot so they always scale together to the
+   panel width — the whole year fits, with no scrolling or panning at any
+   size. overflow: hidden is belt-and-braces: the minmax(0, 1fr) tracks
+   already fit, and nothing inside may ever produce a scrollbar. */
+.fm-contrib__plot {
   grid-column: 2;
   display: grid;
   grid-template-rows: auto auto;
   gap: 4px;
   min-width: 0;
+  overflow: hidden;
 }
 .fm-contrib__months {
   display: grid;
@@ -1470,22 +1469,11 @@ a.fm-tile {
 .fm-contrib__cell[data-level="4"] { background: var(--contrib-4); }
 .fm-contrib__cell[data-level="empty"],
 .fm-contrib__cell[data-level="out"] { background: transparent; }
-/* Narrow panel (phone, or the fixed right-hand area on a ~1100–1300px screen):
-   keep cells legible at 8px and pan the year inside the panel instead of
-   squeezing 49–53 weeks into ~250px. Day labels stay outside the scroller;
-   months ride with the cells. The var is read by the inline column tracks
-   dashboard.js sets on both grids. */
-@container dash (max-width: 640px) {
-  .fm-contrib__cells,
-  .fm-contrib__months {
-    --contrib-cell-min: 8px;
-  }
-  .fm-contrib__scroll {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-}
+/* No narrow-panel exception: there is no minimum cell size and no
+   horizontal panning. The inline column tracks dashboard.js sets are
+   repeat(<weeks>, minmax(0, 1fr)) for the full year at every width, so
+   cells simply shrink (to ~3px on a phone) to keep all 52–53 weeks
+   visible inside the panel — never a scrollbar. */
 
 /* Year selector */
 .fm-year {
@@ -1525,6 +1513,19 @@ a.fm-tile {
 .fm-contrib__scale i[data-level="4"] { background: var(--contrib-4); }
 .fm-contrib__repos {
   margin: 12px 0 0;
+}
+/* Contributed-to repo links: plain blue, no underline (owner preference;
+   this intentionally overrides the dashboard-wide colour/underline-at-hover
+   defaults and the link-in-text-block distinction). Selector specificity
+   ties the dashboard-wide `a:not(.fm-btn)` rule above and wins by coming
+   later. */
+.fm-dashboard .fm-contrib__repos a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.fm-dashboard .fm-contrib__repos a:hover {
+  color: var(--blue);
+  text-decoration: none;
 }
 .fm-contrib__skeleton {
   width: 100%;
