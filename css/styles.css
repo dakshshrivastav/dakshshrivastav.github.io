@@ -1303,12 +1303,12 @@ a.fm-tile {
   font-size: var(--text-md);
   font-weight: 400;
 }
-.fm-dashboard a:not(.fm-btn) {
+.fm-dashboard a:not(.fm-btn):not(.fm-social__handle-link) {
   color: var(--blue);
   text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .fm-dashboard a:not(.fm-btn):hover {
+  .fm-dashboard a:not(.fm-btn):not(.fm-social__handle-link):hover {
     text-decoration: underline;
   }
 }
@@ -1632,6 +1632,28 @@ a.fm-tile {
   fill: currentColor;
   stroke: none;
 }
+/* Combined row: overlapping bird + butterfly separated by a ~1px gap. The
+   butterfly's panel-surface halo (fill + thick stroke, matching the
+   .fm-panel background) knocks the bird back where they cross, so both
+   glyphs keep their fill and outline with a clean gap between them; see
+   ICONS.twitterBlueskyOverlap. */
+.fm-social__icon--overlap svg {
+  width: 30px;
+  height: 30px;
+  overflow: visible;
+}
+.fm-social__icon-overlap .fm-overlap-outline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.fm-social__icon-overlap .fm-overlap-halo {
+  fill: var(--surface);
+  stroke: var(--surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
 .fm-social__name {
   color: var(--text);
   font-size: var(--text-md);
@@ -1642,6 +1664,26 @@ a.fm-tile {
   color: var(--muted);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+/* Split row (Twitter + Bluesky): both handles are links in the handle
+   slot, right-aligned and wrapping as a pair on narrow panels. */
+.fm-social__handles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 2px 6px;
+  text-align: right;
+}
+.fm-social__handle-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 150ms var(--ease-out);
+}
+.fm-social__handle-link:hover {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .fm-social__arrow {
   flex: 0 0 auto;
