@@ -1,22 +1,5 @@
-// Interactive Folio × Metro project showcase for portfolio pages (design.html,
-// hardware.html). Reads structured JSON from #fm-showcase-data, renders a
-// filterable project index into [data-fm-showcase-list], and mounts a
-// synchronized interactive stage into the right-hand area on desktop (>=1100px,
-// right after <main.home> so .home's turnstile transform never traps fixed
-// positioning) or inline into [data-fm-showcase-host] below 1100px.
-//
-// Each project renders either a real image (when `image` is provided) or an
-// interactive architectural SVG blueprint with toggleable layers, clickable
-// spec hotspots, and compositor-only pointer parallax + coordinate reticle.
-// Clicking "Inspect breakdown" opens a left-area case-study sheet coordinated
-// by cards.js (area "left").
+// Gallery covers open into annotated drawings. Only trusted local artwork is HTML.
 (() => {
-  const inline = window.matchMedia("(max-width: 1099.98px)");
-  const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  // Crisp architectural SVG schematics separated into three compositor layers
-  // (grid / mid / fg) for subtle fine-pointer parallax and layer toggling.
   const BLUEPRINTS = {
     tokens: `
       <svg class="fm-stage__svg" viewBox="0 0 640 380" role="img" aria-label="Design system blueprint">
@@ -343,31 +326,33 @@
     `,
   };
 
-  let mountedHost = null;
-  let activeStage = null;
-  let activeSheetWrap = null;
-  let sheetCard = null;
-  let teardown = null;
+  const covers = {
+    tokens: '<b>Folio</b><i>× Metro</i><span></span>',
+    interface: '<strong>Ledger</strong><small>Reconciliation</small><span>Received <em>+ 420.00</em></span><span>Transfer <em>− 420.00</em></span>',
+    motion: '<i></i><i></i><i></i>',
+    editorial: '<b>Aa</b><i>Regular<br>Italic</i>',
+    tray: '<strong>TrayTrail</strong><span>╱╲╱╲╱╲</span><small>⌃　 ◈　 ◔　 10:24</small>',
+    api: '<b>Debit</b><b>Credit</b>',
+    web: '<strong>&lt;main&gt;</strong><i>↳ index.html</i>',
+    cli: '<span>$ check</span><span>✓ build<br>✓ test</span><span>$_</span>',
+  };
 
+  let mountedHost;
+  let dialog;
   const unmount = () => {
-    teardown?.();
-    teardown = null;
-    sheetCard?.destroy?.();
-    sheetCard = null;
-    activeSheetWrap?.remove();
-    activeSheetWrap = null;
-    activeStage?.remove();
-    activeStage = null;
+    dialog?.close();
+    dialog?.remove();
+    mountedHost?.replaceChildren();
     mountedHost = null;
   };
 
   const mount = () => {
     const host = document.querySelector("[data-fm-showcase-host]");
-    const listHost = document.querySelector("[data-fm-showcase-list]");
-    const dataNode = document.getElementById("fm-showcase-data");
-    if (!host || !listHost || !dataNode) { unmount(); return; }
-    if (host === mountedHost && activeStage?.isConnected) return;
+    if (host && mountedHost === host) return;
     unmount();
+    if (!host) return;
+    const dataNode = document.getElementById("fm-showcase-data");
+    if (!dataNode) return;
 
     let payload;
     try { payload = JSON.parse(dataNode.textContent); } catch { return; }
@@ -412,560 +397,78 @@
 
     mountedHost = host;
     const el = window.FmEl;
-    const categories = ["All", ...new Set(projects.map((p) => p.category).filter(Boolean))];
-    let activeCategory = "All";
-    let filtered = [...projects];
-    let activeIndex = 0;
-    let activeHotspot = 0;
-    let activeStep = 0;
-    let showGrid = true;
-    let showCallouts = true;
-    let parallaxRaf = 0;
 
-    // ---- Build right-hand stage (desktop fixed / mobile inline) ----
-    const stageTpl = document.createElement("template");
-    stageTpl.innerHTML = `
-      <section class="fm-showcase" aria-label="Project showcase">
-        <div class="fm-showcase__panels">
-          <section class="fm-panel fm-stage-panel" data-fm-card-obscure="right" aria-labelledby="fm-stage-heading">
-            <div class="fm-panel__head fm-stage__head">
-              <div class="fm-stage__meta">
-                <span class="fm-stage__counter fm-number" data-fm-stage-counter>01 / 04</span>
-                <span class="fm-tag" data-fm-stage-status>Placeholder</span>
-              </div>
-              <div class="fm-stage__controls">
-                <div class="fm-seg" role="group" aria-label="Blueprint layers">
-                  <button class="fm-seg__btn" type="button" data-fm-layer="grid" aria-pressed="true">Grid</button>
-                  <button class="fm-seg__btn" type="button" data-fm-layer="callouts" aria-pressed="true">Pins</button>
-                </div>
-                <div class="fm-stage__nav">
-                  <button class="fm-icon-btn fm-stage__nav-btn" type="button" data-fm-prev aria-label="Previous project">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"/></svg>
-                  </button>
-                  <button class="fm-icon-btn fm-stage__nav-btn" type="button" data-fm-next aria-label="Next project">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="fm-stage__viewport" data-fm-viewport>
-              <div class="fm-stage__canvas" data-fm-canvas></div>
-              <div class="fm-stage__hotspots" data-fm-hotspots></div>
-              <div class="fm-stage__reticle" data-fm-reticle aria-hidden="true">
-                <span class="fm-stage__axis fm-stage__axis--x" data-fm-axis-x></span>
-                <span class="fm-stage__axis fm-stage__axis--y" data-fm-axis-y></span>
-                <span class="fm-stage__coords fm-number" data-fm-coords>X 000 · Y 000</span>
-              </div>
-            </div>
-
-            <div class="fm-stage__callout" data-fm-callout>
-              <span class="fm-stage__callout-id fm-number" data-fm-callout-id>01</span>
-              <div class="fm-stage__callout-copy">
-                <strong class="fm-stage__callout-title" data-fm-callout-title></strong>
-                <p class="fm-caption" data-fm-callout-body></p>
-              </div>
-            </div>
-          </section>
-
-          <section class="fm-panel fm-brief-panel" data-fm-card-obscure="right" aria-labelledby="fm-stage-heading">
-            <div class="fm-brief__head">
-              <div>
-                <h2 class="fm-heading-md" id="fm-stage-heading" data-fm-brief-title></h2>
-                <p class="fm-caption" data-fm-brief-tagline></p>
-              </div>
-              <div class="fm-row fm-brief__actions">
-                <a class="fm-btn" data-fm-brief-link target="_blank" rel="noopener" hidden>View repo ↗</a>
-                <button class="fm-btn fm-btn--primary" type="button" data-fm-sheet-open aria-expanded="false" aria-controls="project-sheet">
-                  Inspect breakdown
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
-                </button>
-              </div>
-            </div>
-            <p class="fm-brief__summary" data-fm-brief-summary></p>
-            <div class="fm-stats fm-brief__specs" data-fm-brief-specs></div>
-          </section>
-
-          <section class="fm-panel fm-process-panel" data-fm-card-obscure="right" aria-labelledby="fm-process-heading">
-            <div class="fm-panel__head">
-              <h3 class="fm-panel__title" id="fm-process-heading">Build phases</h3>
-              <span class="fm-caption" data-fm-process-hint>Skeleton outline</span>
-            </div>
-            <div class="fm-process__tabs" data-fm-process-tabs role="tablist" aria-label="Project build phases"></div>
-            <p class="fm-note fm-process__body" data-fm-process-body></p>
-          </section>
-        </div>
-      </section>
-    `.trim();
-    const stage = stageTpl.content.firstElementChild;
-    activeStage = stage;
-
-    // ---- Build left-area breakdown case-study sheet ----
-    const sheetWrap = el("div", "fm-sheet-host");
-    sheetWrap.innerHTML = `
-      <article class="fm-app-form fm-project-sheet" id="project-sheet" role="dialog" aria-labelledby="fm-sheet-title" hidden>
-        <div class="fm-project-sheet__bar">
-          <div class="fm-project-sheet__bar-left">
-            <span class="fm-stage__counter fm-number" data-fm-sheet-counter>01 / 04</span>
-            <span class="fm-tag" data-fm-sheet-category></span>
-          </div>
-          <div class="fm-project-sheet__bar-right">
-            <a class="fm-btn fm-project-sheet__ext" data-fm-sheet-link target="_blank" rel="noopener" hidden>Open ↗</a>
-            <button class="fm-icon-btn" type="button" data-fm-sheet-prev aria-label="Previous project">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"/></svg>
-            </button>
-            <button class="fm-icon-btn" type="button" data-fm-sheet-next aria-label="Next project">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
-            </button>
-            <button class="fm-icon-btn" type="button" data-fm-sheet-close aria-label="Close breakdown">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="fm-project-sheet__body" data-fm-sheet-body>
-          <header class="fm-project-sheet__head">
-            <h2 class="fm-heading-xl fm-project-sheet__title" id="fm-sheet-title" data-fm-sheet-title></h2>
-            <p class="fm-body-lg fm-muted" data-fm-sheet-tagline></p>
-          </header>
-          <div class="fm-project-sheet__media" data-fm-sheet-media></div>
-          <div class="fm-project-sheet__grid" data-fm-sheet-sections></div>
-          <div class="fm-project-sheet__slots">
-            <h3 class="fm-panel__title">Media &amp; artifact slots</h3>
-            <div class="fm-project-sheet__slot-grid" data-fm-sheet-slots></div>
-          </div>
-        </div>
-      </article>
-    `;
-    document.body.append(sheetWrap);
-    activeSheetWrap = sheetWrap;
-    const sheetEl = sheetWrap.querySelector("#project-sheet");
-
-    // Mount stage into desktop split area or inline host (same rule as dashboard.js).
-    const placeStage = () => {
-      if (!stage.isConnected && !host.isConnected) return;
-      if (inline.matches) {
-        if (stage.parentNode !== host) host.replaceChildren(stage);
-      } else {
-        const main = document.querySelector("main.home");
-        if (main && main.parentNode) {
-          if (stage.parentNode !== main.parentNode || stage.previousSibling !== main) main.after(stage);
-        } else if (stage.parentNode !== document.body) {
-          document.body.append(stage);
-        }
-      }
+    dialog = el("dialog", "folio-detail");
+    dialog.setAttribute("aria-labelledby", "folio-title");
+    document.body.append(dialog);
+    const action = (label, onClick) => {
+      const button = el("button", "fm-btn", label);
+      button.onclick = onClick;
+      return button;
     };
-    placeStage();
-
-    // Wire left-area case-study sheet via shared FmCards shell.
-    sheetCard = window.FmCards?.create({
-      id: "project-sheet",
-      area: "left",
-      node: sheetEl,
-      closeSelector: "[data-fm-sheet-close]",
-      focusSelector: "[data-fm-sheet-close]",
-      closeAnimation: "fm-paper-out",
-      inlineAnchor: () => stage,
-    });
-
-    // DOM handles
-    const counterEl = stage.querySelector("[data-fm-stage-counter]");
-    const statusEl = stage.querySelector("[data-fm-stage-status]");
-    const viewportEl = stage.querySelector("[data-fm-viewport]");
-    const canvasEl = stage.querySelector("[data-fm-canvas]");
-    const hotspotsEl = stage.querySelector("[data-fm-hotspots]");
-    const reticleEl = stage.querySelector("[data-fm-reticle]");
-    const axisX = stage.querySelector("[data-fm-axis-x]");
-    const axisY = stage.querySelector("[data-fm-axis-y]");
-    const coordsEl = stage.querySelector("[data-fm-coords]");
-    const calloutBox = stage.querySelector("[data-fm-callout]");
-    const calloutIdEl = stage.querySelector("[data-fm-callout-id]");
-    const calloutTitleEl = stage.querySelector("[data-fm-callout-title]");
-    const calloutBodyEl = stage.querySelector("[data-fm-callout-body]");
-    const briefTitleEl = stage.querySelector("[data-fm-brief-title]");
-    const briefTaglineEl = stage.querySelector("[data-fm-brief-tagline]");
-    const briefSummaryEl = stage.querySelector("[data-fm-brief-summary]");
-    const briefSpecsEl = stage.querySelector("[data-fm-brief-specs]");
-    const briefLinkEl = stage.querySelector("[data-fm-brief-link]");
-    const processTabsEl = stage.querySelector("[data-fm-process-tabs]");
-    const processBodyEl = stage.querySelector("[data-fm-process-body]");
-    const sheetOpenBtn = stage.querySelector("[data-fm-sheet-open]");
-    const layerBtns = [...stage.querySelectorAll("[data-fm-layer]")];
-
-    const sheetCounterEl = sheetEl.querySelector("[data-fm-sheet-counter]");
-    const sheetCategoryEl = sheetEl.querySelector("[data-fm-sheet-category]");
-    const sheetTitleEl = sheetEl.querySelector("[data-fm-sheet-title]");
-    const sheetTaglineEl = sheetEl.querySelector("[data-fm-sheet-tagline]");
-    const sheetLinkEl = sheetEl.querySelector("[data-fm-sheet-link]");
-    const sheetMediaEl = sheetEl.querySelector("[data-fm-sheet-media]");
-    const sheetSectionsEl = sheetEl.querySelector("[data-fm-sheet-sections]");
-    const sheetSlotsEl = sheetEl.querySelector("[data-fm-sheet-slots]");
-    const sheetBodyEl = sheetEl.querySelector("[data-fm-sheet-body]");
-
-    const settle = (...nodes) => {
-      if (reduceMotion.matches || !nodes.length) return;
-      for (const n of nodes) n.classList.remove("is-entering");
-      void nodes[0].offsetWidth;
-      for (const n of nodes) n.classList.add("is-entering");
-    };
-
-    const currentProject = () => filtered[activeIndex] || filtered[0];
-
-    const syncLayers = () => {
-      viewportEl.classList.toggle("is-grid-hidden", !showGrid);
-      viewportEl.classList.toggle("is-callouts-hidden", !showCallouts);
-      layerBtns.forEach((btn) => {
-        const key = btn.dataset.fmLayer;
-        const on = key === "grid" ? showGrid : showCallouts;
-        btn.setAttribute("aria-pressed", String(on));
-      });
-    };
-
-    const renderCallout = (project) => {
-      const pins = Array.isArray(project.hotspots) ? project.hotspots : [];
-      const pin = pins[activeHotspot] || pins[0];
-      if (!pin) {
-        calloutBox.hidden = true;
-        return;
-      }
-      calloutBox.hidden = false;
-      calloutIdEl.textContent = String(activeHotspot + 1).padStart(2, "0");
-      calloutTitleEl.textContent = pin.label || "";
-      calloutBodyEl.textContent = pin.detail || "";
-      hotspotsEl.querySelectorAll(".fm-hotspot").forEach((btn, idx) => {
-        btn.setAttribute("aria-pressed", String(idx === activeHotspot));
-      });
-      settle(calloutBox);
-    };
-
-    const renderStep = (project) => {
-      const steps = Array.isArray(project.phases) ? project.phases : [];
-      const step = steps[activeStep] || steps[0];
-      if (!step) return;
-      processTabsEl.querySelectorAll(".fm-process__tab").forEach((btn, idx) => {
-        btn.setAttribute("aria-selected", String(idx === activeStep));
-      });
-      processBodyEl.textContent = step.detail || "";
-      settle(processBodyEl);
-    };
-
-    const syncExternalLink = (node, project, fallbackLabel) => {
-      const safe = typeof project.url === "string" && /^https?:\/\//i.test(project.url.trim());
-      node.hidden = !safe;
-      if (safe) {
-        node.href = project.url.trim();
-        node.textContent = `${project.linkLabel || fallbackLabel} ↗`;
-      }
-    };
-
-    const renderSheet = (project) => {
-      sheetCounterEl.textContent = `${String(activeIndex + 1).padStart(2, "0")} / ${String(filtered.length).padStart(2, "0")}`;
-      sheetCategoryEl.textContent = `${project.category || "Project"} · ${project.status || "Skeleton"}`;
-      sheetTitleEl.textContent = project.title || "";
-      sheetTaglineEl.textContent = project.tagline || "";
-      syncExternalLink(sheetLinkEl, project, "View repo");
-
+    const artwork = (project, cover) => {
+      const art = el("span", cover ? `folio-art art-${project.blueprint}` : "folio-drawing");
       if (project.image) {
-        const img = el("img", "fm-stage__img");
-        img.src = project.image;
-        img.alt = project.alt || project.title || "";
-        sheetMediaEl.replaceChildren(img);
+        const image = el("img");
+        image.src = project.image;
+        image.alt = project.title;
+        art.append(image);
       } else {
-        sheetMediaEl.innerHTML = BLUEPRINTS[project.blueprint] || BLUEPRINTS.tokens;
+        art.innerHTML = (cover && covers[project.blueprint]) || BLUEPRINTS[project.blueprint] || "";
       }
-
-      const secFrag = document.createDocumentFragment();
-      const blocks = [
-        { label: "01 · Context & problem", text: project.problem || project.summary },
-        { label: "02 · Architecture & approach", text: project.approach || "" },
-        { label: "03 · Deliverables & notes", text: project.deliverables || "" },
-      ];
-      for (const b of blocks) {
-        if (!b.text) continue;
-        const card = el("section", "fm-sheet-block");
-        card.append(el("h3", "fm-sheet-block__label fm-number", b.label), el("p", "fm-sheet-block__text", b.text));
-        secFrag.append(card);
-      }
-      sheetSectionsEl.replaceChildren(secFrag);
-
-      const slots = Array.isArray(project.artifacts) && project.artifacts.length
-        ? project.artifacts
-        : ["Hero capture slot", "Detail / schematic slot", "Outcome / link slot"];
-      const slotFrag = document.createDocumentFragment();
-      slots.forEach((label, idx) => {
-        const box = el("div", "fm-artifact-slot");
-        box.append(
-          el("span", "fm-artifact-slot__index fm-number", String(idx + 1).padStart(2, "0")),
-          el("span", "fm-artifact-slot__label", label),
-        );
-        slotFrag.append(box);
-      });
-      sheetSlotsEl.replaceChildren(slotFrag);
-      sheetBodyEl.scrollTop = 0;
+      return art;
     };
 
-    const renderStage = ({ animate = true } = {}) => {
-      const project = currentProject();
-      if (!project) return;
-      activeHotspot = 0;
-      activeStep = 0;
-
-      const idxLabel = `${String(activeIndex + 1).padStart(2, "0")} / ${String(filtered.length).padStart(2, "0")}`;
-      counterEl.textContent = idxLabel;
-      statusEl.textContent = project.status || "Skeleton";
-      briefTitleEl.textContent = project.title || "";
-      briefTaglineEl.textContent = project.tagline || "";
-      briefSummaryEl.textContent = project.summary || "";
-      syncExternalLink(briefLinkEl, project, "View repo");
-
-      // Canvas: real image if supplied, otherwise interactive SVG blueprint.
-      if (project.image) {
-        const img = el("img", "fm-stage__img");
-        img.src = project.image;
-        img.alt = project.alt || project.title || "";
-        canvasEl.replaceChildren(img);
-      } else {
-        canvasEl.innerHTML = BLUEPRINTS[project.blueprint] || BLUEPRINTS.tokens;
-      }
-
-      // Hotspots
-      const pinFrag = document.createDocumentFragment();
-      (project.hotspots || []).forEach((pin, idx) => {
-        const btn = el("button", "fm-hotspot");
-        btn.type = "button";
-        btn.style.left = `${pin.x}%`;
-        btn.style.top = `${pin.y}%`;
-        btn.setAttribute("aria-label", `Inspect ${pin.label}`);
-        btn.setAttribute("aria-pressed", String(idx === 0));
-        btn.append(el("span", "fm-hotspot__num fm-number", String(idx + 1).padStart(2, "0")));
-        btn.addEventListener("click", () => {
-          activeHotspot = idx;
-          renderCallout(project);
+    const inspect = (index) => {
+      const project = projects[index];
+      const top = el("div", "folio-bar");
+      const close = action("← Gallery", () => dialog.close());
+      top.append(close, action("Next project →", () => inspect((index + 1) % projects.length)));
+      const title = el("h2", "fm-heading-xl", project.title);
+      title.id = "folio-title";
+      const notes = el("div", "folio-notes");
+      notes.append(title, el("p", "fm-body-lg", project.tagline));
+      const drawing = artwork(project, false);
+      for (const point of project.hotspots || []) {
+        const row = el("details");
+        const summary = el("summary", null, point.label);
+        row.append(summary, el("p", null, point.detail));
+        const pin = action("+", () => {
+          row.open = true;
+          summary.focus();
         });
-        pinFrag.append(btn);
-      });
-      hotspotsEl.replaceChildren(pinFrag);
-      renderCallout(project);
-
-      // Specs
-      const specFrag = document.createDocumentFragment();
-      (project.specs || []).slice(0, 3).forEach((spec, idx) => {
-        const box = el("div", idx === 0 ? "fm-stat fm-stat--featured" : "fm-stat");
-        box.append(
-          el("span", "fm-stat__value fm-brief__spec-val", spec.value),
-          el("span", "fm-stat__label", spec.label),
-        );
-        specFrag.append(box);
-      });
-      briefSpecsEl.replaceChildren(specFrag);
-
-      // Build phases
-      const phaseFrag = document.createDocumentFragment();
-      (project.phases || []).forEach((phase, idx) => {
-        const btn = el("button", "fm-process__tab");
-        btn.type = "button";
-        btn.role = "tab";
-        btn.setAttribute("aria-selected", String(idx === 0));
-        btn.append(
-          el("span", "fm-process__num fm-number", String(idx + 1).padStart(2, "0")),
-          el("span", "fm-process__name", phase.name),
-        );
-        btn.addEventListener("click", () => {
-          activeStep = idx;
-          renderStep(project);
-        });
-        phaseFrag.append(btn);
-      });
-      processTabsEl.replaceChildren(phaseFrag);
-      renderStep(project);
-
-      // Sync active item in left index
-      listHost.querySelectorAll(".fm-showcase-item").forEach((btn, idx) => {
-        const isCurrent = idx === activeIndex;
-        btn.classList.toggle("is-active", isCurrent);
-        btn.setAttribute("aria-current", isCurrent ? "true" : "false");
-      });
-
-      if (!sheetEl.hidden) renderSheet(project);
-      syncLayers();
-      if (animate) settle(canvasEl, briefTitleEl, briefSpecsEl);
-    };
-
-    // ---- Build left-column filter bar + selectable project tiles ----
-    const renderList = () => {
-      const frag = document.createDocumentFragment();
-
-      if (categories.length > 2) {
-        const bar = el("div", "fm-showcase-filters");
-        bar.setAttribute("role", "tablist");
-        bar.setAttribute("aria-label", "Filter projects");
-        for (const cat of categories) {
-          const btn = el("button", "fm-filter-btn", cat);
-          btn.type = "button";
-          btn.setAttribute("role", "tab");
-          btn.setAttribute("aria-selected", String(cat === activeCategory));
-          btn.addEventListener("click", () => {
-            if (cat === activeCategory) return;
-            activeCategory = cat;
-            filtered = cat === "All" ? [...projects] : projects.filter((p) => p.category === cat);
-            activeIndex = 0;
-            renderList();
-            renderStage({ animate: true });
-          });
-          bar.append(btn);
-        }
-        frag.append(bar);
+        pin.className = "folio-pin";
+        pin.setAttribute("aria-label", point.label);
+        pin.style.left = `${point.x}%`;
+        pin.style.top = `${point.y}%`;
+        row.name = "folio-focus";
+        row.ontoggle = () => { pin.textContent = row.open ? "−" : "+"; };
+        drawing.append(pin);
+        notes.append(row);
       }
-
-      const list = el("div", "fm-showcase-list");
-      filtered.forEach((p, idx) => {
-        const item = el("button", "fm-tile fm-showcase-item");
-        item.type = "button";
-        item.classList.toggle("is-active", idx === activeIndex);
-        item.setAttribute("aria-current", idx === activeIndex ? "true" : "false");
-
-        const top = el("span", "fm-showcase-item__top");
-        top.append(
-          el("span", "fm-showcase-item__num fm-number", String(idx + 1).padStart(2, "0")),
-          el("span", "fm-tag", p.category || "Concept"),
-        );
-
-        const copy = el("span", "fm-showcase-item__copy");
-        copy.append(
-          el("span", "fm-showcase-item__title", p.title),
-          el("span", "fm-caption", p.tagline),
-        );
-
-        const foot = el("span", "fm-showcase-item__foot");
-        foot.append(
-          el("span", "fm-caption", p.status || "Skeleton"),
-          el("span", "fm-showcase-item__arrow", "→"),
-        );
-
-        item.append(top, copy, foot);
-        item.addEventListener("click", () => {
-          const changed = idx !== activeIndex;
-          activeIndex = idx;
-          renderStage({ animate: changed });
-          if (inline.matches) stage.scrollIntoView({ block: "nearest" });
-        });
-        list.append(item);
-      });
-      frag.append(list);
-
-      listHost.replaceChildren(frag);
-      window.FmReveal?.attachAll(".fm-showcase-item", listHost, { surface: true });
+      notes.append(el("p", "fm-caption", project.specs.map(item => item.value).join(" · ")));
+      if (project.url && /^https:\/\//.test(project.url)) {
+        const link = el("a", "fm-btn", project.linkLabel || "Open project");
+        link.href = project.url;
+        notes.append(link);
+      }
+      dialog.replaceChildren(top, drawing, notes);
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
+      close.focus();
     };
 
-    const stepProject = (delta) => {
-      if (filtered.length <= 1) return;
-      activeIndex = (activeIndex + delta + filtered.length) % filtered.length;
-      renderStage({ animate: true });
-    };
-
-    // ---- Fine-pointer blueprint parallax + crosshair reticle (compositor-only) ----
-    let vpRect = null;
-    let pointerX = 0;
-    let pointerY = 0;
-    const clearVpRect = () => { vpRect = null; };
-    const paintParallax = () => {
-      parallaxRaf = 0;
-      if (!fine.matches || reduceMotion.matches) return;
-      if (!vpRect) vpRect = viewportEl.getBoundingClientRect();
-      if (!vpRect.width || !vpRect.height) return;
-      const x = Math.max(0, Math.min(vpRect.width, pointerX - vpRect.left));
-      const y = Math.max(0, Math.min(vpRect.height, pointerY - vpRect.top));
-      const nx = (x / vpRect.width - 0.5) * 2;  // -1..1
-      const ny = (y / vpRect.height - 0.5) * 2; // -1..1
-
-      axisX.style.transform = `translate3d(0, ${Math.round(y)}px, 0)`;
-      axisY.style.transform = `translate3d(${Math.round(x)}px, 0, 0)`;
-      coordsEl.textContent = `X ${String(Math.round((x / vpRect.width) * 640)).padStart(3, "0")} · Y ${String(Math.round((y / vpRect.height) * 380)).padStart(3, "0")}`;
-
-      const grid = canvasEl.querySelector('[data-bp-layer="grid"]');
-      const mid = canvasEl.querySelector('[data-bp-layer="mid"]');
-      const fg = canvasEl.querySelector('[data-bp-layer="fg"]');
-      if (grid) grid.style.transform = `translate3d(${(nx * -3).toFixed(1)}px, ${(ny * -2).toFixed(1)}px, 0)`;
-      if (mid) mid.style.transform = `translate3d(${(nx * 5).toFixed(1)}px, ${(ny * 3.5).toFixed(1)}px, 0)`;
-      if (fg) fg.style.transform = `translate3d(${(nx * 9).toFixed(1)}px, ${(ny * 6).toFixed(1)}px, 0)`;
-    };
-
-    const onViewportEnter = (e) => {
-      if (!fine.matches || reduceMotion.matches) return;
-      vpRect = viewportEl.getBoundingClientRect();
-      reticleEl.classList.add("is-active");
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      paintParallax();
-    };
-    const onViewportMove = (e) => {
-      if (!fine.matches || reduceMotion.matches) return;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      if (!parallaxRaf) parallaxRaf = requestAnimationFrame(paintParallax);
-    };
-    const onViewportLeave = () => {
-      vpRect = null;
-      if (parallaxRaf) { cancelAnimationFrame(parallaxRaf); parallaxRaf = 0; }
-      reticleEl.classList.remove("is-active");
-      canvasEl.querySelectorAll("[data-bp-layer]").forEach((layer) => {
-        layer.style.transform = "";
-      });
-    };
-
-    viewportEl.addEventListener("pointerenter", onViewportEnter);
-    viewportEl.addEventListener("pointermove", onViewportMove, { passive: true });
-    viewportEl.addEventListener("pointerleave", onViewportLeave);
-
-    // Controls
-    stage.querySelector("[data-fm-prev]").addEventListener("click", () => stepProject(-1));
-    stage.querySelector("[data-fm-next]").addEventListener("click", () => stepProject(1));
-    sheetEl.querySelector("[data-fm-sheet-prev]").addEventListener("click", () => stepProject(-1));
-    sheetEl.querySelector("[data-fm-sheet-next]").addEventListener("click", () => stepProject(1));
-    sheetEl.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft") { e.preventDefault(); stepProject(-1); }
-      else if (e.key === "ArrowRight") { e.preventDefault(); stepProject(1); }
+    projects.forEach((project, index) => {
+      const piece = action("", () => inspect(index));
+      piece.className = "folio-piece";
+      piece.setAttribute("aria-haspopup", "dialog");
+      const cover = artwork(project, true);
+      cover.setAttribute("aria-hidden", "true");
+      piece.append(cover, el("span", "folio-title", project.title),
+        el("span", "fm-caption", `${project.category} · ${project.specs.at(-1).value}`));
+      host.append(piece);
     });
-    layerBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (btn.dataset.fmLayer === "grid") showGrid = !showGrid;
-        else showCallouts = !showCallouts;
-        syncLayers();
-      });
-    });
-    sheetOpenBtn.addEventListener("click", () => {
-      const p = currentProject();
-      if (!p) return;
-      renderSheet(p);
-      sheetCard?.open(sheetOpenBtn);
-    });
-
-    const onInlineChange = () => placeStage();
-    inline.addEventListener?.("change", onInlineChange);
-    window.addEventListener("resize", clearVpRect, { passive: true });
-    window.addEventListener("scroll", clearVpRect, { capture: true, passive: true });
-
-    teardown = () => {
-      if (parallaxRaf) { cancelAnimationFrame(parallaxRaf); parallaxRaf = 0; }
-      inline.removeEventListener?.("change", onInlineChange);
-      window.removeEventListener("resize", clearVpRect);
-      window.removeEventListener("scroll", clearVpRect, { capture: true });
-    };
-
-    renderList();
-    renderStage({ animate: false });
-    window.FmReveal?.attachAll(".fm-showcase__panels > .fm-panel", stage);
   };
-
-  mount();
-
-  window.addEventListener("pageshow", (event) => {
-    if (!event.persisted || reduceMotion.matches || !activeStage?.isConnected) return;
-    activeStage.classList.remove("is-leaving");
-    const panels = activeStage.querySelectorAll(".fm-showcase__panels > .fm-panel");
-    panels.forEach((panel) => { panel.style.animation = "none"; });
-    void activeStage.offsetWidth;
-    panels.forEach((panel) => { panel.style.animation = ""; });
-  });
-
   window.FmShowcase = { mount, unmount };
+  mount();
 })();
