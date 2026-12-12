@@ -8,11 +8,12 @@ async function post(url, payload, headers = {}) {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(payload),
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(10000),
     });
     return response.ok;
-  } catch {
+  } catch (error) {
+    console.warn({ event: "notification_failed", type: error.name });
     return false;
   }
 }
