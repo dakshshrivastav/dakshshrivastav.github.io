@@ -1,0 +1,10 @@
+name = "portfolio-contact-relay"
+main = "contact-relay.js"
+compatibility_date = "2026-12-12"
+workers_dev = true
+
+[observability]
+enabled = true
+# Keep outbound webhook URLs out of request traces.
+[observability.traces]
+enabled = false

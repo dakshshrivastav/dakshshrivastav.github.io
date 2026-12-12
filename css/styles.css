@@ -697,6 +697,18 @@ button,
 .fm-app-form__actions {
   padding-top: 2px;
 }
+.fm-app-form__trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+}
+.fm-app-form__status[data-state="success"] {
+  border-left-color: var(--green);
+}
+.fm-app-form__status[data-state="error"] {
+  border-left-color: light-dark(#b42318, #ff897f);
+}
 .fm-app-form__status {
   margin: 0;
   padding: 12px 16px;

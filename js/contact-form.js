@@ -1,5 +1,5 @@
 // Modular contact form component.
-// UI-only for now — submit shows a preview status, no network request.
+// Delivery is handled by the standalone contact relay.
 //
 // One source of truth for the markup. It mounts into any [data-fm-contact-host]
 // and can be opened independently on any page via:
@@ -9,6 +9,8 @@
 // Reveal/hide uses the Metro turnstile (fm-metro-app-open / fm-metro-app-close).
 
 (() => {
+  // Paste the public Worker URL here after deployment, never the Discord webhook.
+  const CONTACT_ENDPOINT = "https://portfolio-contact-relay.daksh8sh.workers.dev"; // https://portfolio-contact-relay.YOUR-SUBDOMAIN.workers.dev
   const TEMPLATE = `
     <form class="fm-app-form" id="contact-form" action="#" method="post" hidden>
       <div class="fm-app-form__head">
@@ -58,6 +60,7 @@
         </label>
       </div>
 
+      <input class="fm-app-form__trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="fm-row fm-app-form__actions">
         <button class="fm-btn fm-btn--primary" type="submit">Send</button>
         <button class="fm-btn" type="button" data-fm-app-form-close>Cancel</button>
@@ -82,6 +85,7 @@
     mountedHost = host;
     host.innerHTML = TEMPLATE;
     form = host.querySelector(".fm-app-form");
+    const submit = form.querySelector('[type="submit"]');
     const status = form.querySelector("[data-fm-app-status]");
 
     // The shared card shell (cards.js) owns the turnstile open/close, focus
@@ -93,7 +97,7 @@
       closeSelector: "[data-fm-app-form-close]",
       focusSelector: "input, select, textarea",
       onOpen: () => {
-        if (status) {
+        if (!submit.disabled) {
           status.hidden = true;
           status.textContent = "";
           delete status.dataset.state;
@@ -101,14 +105,41 @@
       },
     });
 
-    // UI-only: validate and show a placeholder status. No network request.
-    form.addEventListener("submit", (event) => {
+    const showStatus = (state, text) => {
+      status.dataset.state = state;
+      status.textContent = text;
+      status.hidden = false;
+    };
+
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (!form.reportValidity()) return;
-      if (status) {
-        status.textContent = "Preview only — the send handler isn’t connected yet.";
-        status.dataset.state = "sending";
-        status.hidden = false;
+      const current = event.currentTarget;
+      if (submit.disabled || !current.reportValidity()) return;
+      const payload = Object.fromEntries(new FormData(current));
+      if (!payload.name.trim() || !payload.message.trim()) {
+        showStatus("error", "Enter your name and a message.");
+        return;
+      }
+      if (!CONTACT_ENDPOINT) {
+        showStatus("error", "Messaging isn’t available yet.");
+        return;
+      }
+      submit.disabled = true;
+      showStatus("sending", "Sending…");
+      try {
+        const response = await fetch(CONTACT_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok || (await response.json()).ok !== true) throw new Error("Delivery failed");
+        current.reset();
+        showStatus("success", "Message sent. Thank you!");
+      } catch {
+        showStatus("error", "Couldn’t confirm delivery. Please try again.");
+      } finally {
+        submit.disabled = false;
       }
     });
   };
