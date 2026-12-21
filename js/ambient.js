@@ -25,26 +25,23 @@
   const rand = (min, max) => min + Math.random() * (max - min);
   const sign = () => (Math.random() < 0.5 ? -1 : 1);
 
-  // --- Fresh drift surge --------------------------------------------------
-  // Each bokeh light starts a little displaced and defocused, then glides back
-  // onto its float as the energy decays — translation and scale only, no spin.
+  // --- Fresh horizon drift surge ------------------------------------------
+  // Wide, low-amplitude horizontal settle with heavy damping so each arrival
+  // feels like headlights / tail-lights easing across wet glass — never frantic.
   const impulse = (orb, i) => {
-    const dx = rand(3, 6) * sign();         // vw drift surge
-    const dy = rand(2.5, 5) * sign();       // vh drift surge
-    const scale = rand(0.92, 1.1);          // soft focus breathe
+    const dx = rand(4, 7.5) * sign();
+    const dy = rand(1.5, 3) * sign();
+    const scale = rand(0.95, 1.07);
     orb.animate([
       { transform: `translate3d(${dx}vw, ${dy}vh, 0) scale(${scale})` },
       { transform: "translate3d(0, 0, 0) scale(1)" },
     ], {
-      duration: rand(1400, 1800),
-      delay: i * rand(30, 90),
-      easing: "cubic-bezier(0.16, 1, 0.3, 1)",  // heavy liquid damping
-      composite: "add",   // lands back on the float with no jump (fill: none)
+      duration: rand(1700, 2200),
+      delay: i * rand(40, 110),
+      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+      composite: "add",
       fill: "none",
     });
-    // The calm drift is left running continuously. Re-phasing it (jumping its
-    // currentTime to a random point) teleported the orbs on arrival — a hard
-    // jerk — so the surge alone carries the fresh trajectory.
   };
 
   const settle = () => {

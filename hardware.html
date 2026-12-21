@@ -3,50 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f1f2f4">
+  <meta name="theme-color" content="#f7f7f8">
   <link rel="icon" type="image/png" sizes="256x256" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="color-scheme" content="light dark">
-  <title>Hardware portfolio — Daksh Shrivastav</title>
+  <title>Hardware — Daksh Shrivastav</title>
   <meta name="description" content="Hardware builds by Daksh Shrivastav.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="css/styles.css">
-  <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#13141a":"#f1f2f4";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
+  <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#0a0a0c":"#f7f7f8";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
   <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/resumes/*"}}]},"eagerness":"moderate"}]}</script>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet"></noscript>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet"></noscript>
 </head>
 <body>
   <div class="fm-ambient" aria-hidden="true">
-    <span class="fm-ambient__orb fm-ambient__orb--a"></span>
-    <span class="fm-ambient__orb fm-ambient__orb--b"></span>
-    <span class="fm-ambient__orb fm-ambient__orb--c"></span>
+    <div class="fm-ambient__stage">
+      <span class="fm-ambient__orb fm-ambient__orb--a"></span>
+      <span class="fm-ambient__orb fm-ambient__orb--b"></span>
+      <span class="fm-ambient__orb fm-ambient__orb--c"></span>
+    </div>
     <span class="fm-ambient__acrylic"></span>
   </div>
   <a class="fm-skip-link" href="#main-content">Skip to content</a>
 
-  <main class="home folio" id="main-content" tabindex="-1">
-    <header class="folio-head" data-fm-card-obscure="left">
-      <nav aria-label="Portfolios">
-        <a href="index.html">← Home</a>
-          <a href="design.html">Design</a>
-          <a href="hardware.html" aria-current="page">Hardware</a>
-          <a href="software.html">Software</a>
-      </nav>
-      <h1>Hardware</h1>
-    </header>
-    <section class="folio-wall" data-fm-showcase-host data-fm-card-obscure="left" aria-label="Hardware projects"></section>
+  <main class="home fm-stage fm-stage--folio" id="main-content" tabindex="-1">
+    <div class="fm-stage__top" data-fm-card-obscure="left">
+      <p class="fm-stage__meta">Hardware · Embedded &amp; enclosures</p>
+      <div class="fm-stage__utils">
+        <div data-fm-theme-host></div>
+      </div>
+    </div>
 
-    <section class="fm-section" data-fm-card-obscure="left">
-      <p class="fm-caption">Building something physical? <a href="#contact-form" data-fm-contact-link>Send a message</a>.</p>
-    </section>
+    <header class="fm-stage__skyline fm-stage__skyline--pivot" data-fm-card-obscure="left">
+      <h1 class="fm-stage__title">hardware</h1>
+      <nav class="fm-pivot" aria-label="Filter hardware work">
+        <button class="fm-pivot__item is-active" type="button" data-fm-section-filter="all" aria-pressed="true">all</button>
+        <button class="fm-pivot__item" type="button" data-fm-section-filter="embedded" aria-pressed="false">embedded</button>
+        <button class="fm-pivot__item" type="button" data-fm-section-filter="enclosures" aria-pressed="false">enclosures</button>
+        <button class="fm-pivot__item" type="button" data-fm-section-filter="prototypes" aria-pressed="false">prototypes</button>
+      </nav>
+    </header>
+
+    <div class="fm-stage__main fm-stage__main--folio">
+      <div class="folio-viewport fm-stage__band" data-fm-card-obscure="right">
+        <section class="folio-wall" data-fm-showcase-host aria-label="Hardware projects"></section>
+      </div>
+
+      <aside class="fm-spokes fm-stage__band" data-fm-card-obscure="right" aria-label="Sections">
+        <a class="fm-spokes__circle" href="index.html" data-fm-back aria-label="Go back">←</a>
+        <nav class="fm-spokes__links" aria-label="Pages">
+          <a class="fm-spokes__link" href="index.html">home</a>
+          <a class="fm-spokes__link" href="design.html">design</a>
+          <a class="fm-spokes__link" href="software.html">software</a>
+          <a class="fm-spokes__link" href="hardware.html" aria-current="page">hardware</a>
+          <a class="fm-spokes__link" href="blog.html">writing</a>
+        </nav>
+      </aside>
+    </div>
+
     <div data-fm-contact-host></div>
 
-    <footer class="home-footer" data-fm-card-obscure="left">
+    <footer class="fm-stage__foot" data-fm-card-obscure="left">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
-      <div data-fm-theme-host></div>
+      <a class="fm-stage__foot-link" href="#contact-form" data-fm-contact-link>Send a message →</a>
     </footer>
 
     <!-- Replace entries below (or add "image": "assets/...") when final build logs and photos are ready. -->

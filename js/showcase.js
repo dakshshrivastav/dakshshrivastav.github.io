@@ -339,9 +339,17 @@
 
   let mountedHost;
   let dialog;
+  let activeFilterState = "all";
+  let resetFilterFn = null;
+  let activeGhost = null;
   const unmount = () => {
+    activeGhost?.remove();
+    activeGhost = null;
+    resetFilterFn = null;
+    activeFilterState = "all";
     dialog?.close();
     dialog?.remove();
+    dialog = null;
     mountedHost?.replaceChildren();
     mountedHost = null;
   };
@@ -400,9 +408,18 @@
 
     dialog = el("dialog", "folio-detail");
     dialog.setAttribute("aria-labelledby", "folio-title");
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const inside =
+        event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) dialog.close();
+    });
     document.body.append(dialog);
     const action = (label, onClick) => {
       const button = el("button", "fm-btn", label);
+      button.type = "button";
       button.onclick = onClick;
       return button;
     };
@@ -446,10 +463,14 @@
         drawing.append(pin);
         notes.append(row);
       }
-      notes.append(el("p", "fm-caption", project.specs.map(item => item.value).join(" · ")));
+      const specs = Array.isArray(project.specs) ? project.specs : [];
+      const specLine = specs.map((item) => item?.value).filter(Boolean).join(" · ");
+      if (specLine) notes.append(el("p", "fm-caption", specLine));
       if (project.url && /^https:\/\//.test(project.url)) {
         const link = el("a", "fm-btn", project.linkLabel || "Open project");
         link.href = project.url;
+        link.target = "_blank";
+        link.rel = "noopener";
         notes.append(link);
       }
       dialog.replaceChildren(top, drawing, notes);
@@ -458,17 +479,143 @@
       close.focus();
     };
 
+    const pieceNodes = [];
     projects.forEach((project, index) => {
       const piece = action("", () => inspect(index));
       piece.className = "folio-piece";
+      piece.dataset.category = (project.category || "").toLowerCase();
       piece.setAttribute("aria-haspopup", "dialog");
       const cover = artwork(project, true);
       cover.setAttribute("aria-hidden", "true");
+      const status = Array.isArray(project.specs) ? project.specs.at(-1)?.value : "";
+      const meta = [project.category, status].filter(Boolean).join(" · ");
       piece.append(cover, el("span", "folio-title", project.title),
-        el("span", "fm-caption", `${project.category} · ${project.specs.at(-1).value}`));
+        ...(meta ? [el("span", "fm-caption", meta)] : []));
+      pieceNodes.push(piece);
       host.append(piece);
     });
+
+    window.FmReveal?.attachAll?.(".folio-art", host);
+
+    // Wire in-page Panorama pivot sub-section buttons ([data-fm-section-filter])
+    // as a true continuous camera pan: the clicked subheading rotates smoothly
+    // into the primary left slot while the previously active item dims and stays
+    // in view, and the outgoing + incoming gallery walls pan side-by-side.
+    const pivotBar = document.querySelector(".fm-pivot");
+    const filterBtns = [...document.querySelectorAll("[data-fm-section-filter]")];
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const EASE_OUT = "cubic-bezier(0.1, 0.9, 0.2, 1)";
+    if (filterBtns.length) {
+      let activeFilter = "all";
+      let filterGen = 0;
+
+      const commitFilter = (target) => {
+        activeFilterState = target;
+        filterBtns.forEach((btn) => {
+          const isCurrent = btn.dataset.fmSectionFilter === target;
+          btn.classList.toggle("is-active", isCurrent);
+          btn.setAttribute("aria-pressed", String(isCurrent));
+        });
+        const matched = [];
+        pieceNodes.forEach((node) => {
+          const show = target === "all" || node.dataset.category === target;
+          node.hidden = !show;
+          if (show) matched.push(node);
+        });
+        host.classList.toggle("is-filtered", target !== "all");
+        host.dataset.filterCount = String(matched.length);
+        window.FmTransitions?.syncBack?.();
+      };
+
+      const applyFilter = (next) => {
+        const resolved = next === activeFilter && next !== "all" ? "all" : next;
+        if (resolved === activeFilter) return;
+        const currentOrder = pivotBar ? [...pivotBar.querySelectorAll("[data-fm-section-filter]")] : filterBtns;
+        const targetBtn = currentOrder.find((b) => b.dataset.fmSectionFilter === resolved);
+        const targetPos = Math.max(0, currentOrder.indexOf(targetBtn));
+        const clickedLeft = targetBtn ? targetBtn.getBoundingClientRect().left : 0;
+        const firstLeft = currentOrder[0] ? currentOrder[0].getBoundingClientRect().left : 0;
+        activeFilter = resolved;
+        const gen = ++filterGen;
+
+        activeGhost?.remove();
+        activeGhost = null;
+
+        if (reduceMotion.matches) {
+          if (pivotBar && targetPos > 0) {
+            for (let i = 0; i < targetPos; i++) pivotBar.append(currentOrder[i]);
+          }
+          commitFilter(resolved);
+          return;
+        }
+
+        // Snapshot the outgoing gallery wall in place so both walls pan together.
+        const hostRect = host.getBoundingClientRect();
+        const ghost = host.cloneNode(true);
+        ghost.classList.add("fm-pivot-ghost");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.inert = true;
+        ghost.style.width = `${hostRect.width}px`;
+        ghost.style.height = `${hostRect.height}px`;
+        host.parentElement?.append(ghost);
+        activeGhost = ghost;
+
+        // Rotate pivot bar so clicked subheading moves to the active left slot
+        // while keeping every sibling subheading in view, then FLIP-pan it.
+        if (pivotBar && targetPos > 0) {
+          for (let i = 0; i < targetPos; i++) pivotBar.append(currentOrder[i]);
+          const dx = clickedLeft - firstLeft;
+          if (Math.abs(dx) > 2) {
+            pivotBar.getAnimations().forEach((a) => a.cancel());
+            pivotBar.animate(
+              [
+                { transform: `translate3d(${dx}px, 0, 0)` },
+                { transform: "translate3d(0, 0, 0)" },
+              ],
+              { duration: 480, easing: EASE_OUT },
+            );
+          }
+        }
+
+        commitFilter(resolved);
+
+        // Simultaneous camera pan across the two gallery walls (no blank gap).
+        const DURATION = 480;
+        ghost.animate(
+          [
+            { transform: "translate3d(0, 0, 0)", opacity: 1 },
+            { transform: "translate3d(-104%, 0, 0)", opacity: 0.12 },
+          ],
+          { duration: DURATION, easing: EASE_OUT, fill: "forwards" },
+        );
+        host.getAnimations().forEach((a) => a.cancel());
+        host.animate(
+          [
+            { transform: "translate3d(104%, 0, 0)", opacity: 0.35 },
+            { transform: "translate3d(0, 0, 0)", opacity: 1 },
+          ],
+          { duration: DURATION, easing: EASE_OUT },
+        );
+
+        window.setTimeout(() => {
+          if (gen === filterGen && activeGhost === ghost) {
+            ghost.remove();
+            activeGhost = null;
+          }
+        }, DURATION + 30);
+      };
+
+      resetFilterFn = () => applyFilter("all");
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => applyFilter(btn.dataset.fmSectionFilter));
+      });
+    }
   };
-  window.FmShowcase = { mount, unmount };
+  window.FmShowcase = {
+    mount,
+    unmount,
+    isFiltered: () => activeFilterState !== "all",
+    resetFilter: () => resetFilterFn?.(),
+  };
   mount();
 })();

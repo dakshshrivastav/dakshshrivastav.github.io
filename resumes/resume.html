@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<!-- saved from url=(0063)file:///home/daksh/Downloads/deepseek_html_20260622_2eb66c.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daksh Shrivastav · Resume</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com/">
+    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+    <link href="./Daksh Shrivastav · Resume_files/css2" rel="stylesheet">
+
+    <style>
+        /* ==========================================================================
+               RESET & BASE
+               ========================================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-color: #f4f4f5;
+            --page-color: #ffffff;
+            --text-main: #27272a;
+            --text-light: #71717a;
+            --accent-red: #E63946;
+            --line-color: #e4e4e7;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: 'Inter', sans-serif;
+            font-weight: 300;
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 40px 0;
+            line-height: 1.6;
+        }
+
+        /* ==========================================================================
+               A4 CANVAS SETUP
+               ========================================================================== */
+        .a4-container {
+            width: 210mm;
+            height: 297mm;
+            background-color: var(--page-color);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.05);
+            padding: 25mm 20mm;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .a4-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background-color: var(--accent-red);
+        }
+
+        /* ==========================================================================
+               TYPOGRAPHY
+               ========================================================================== */
+        h1 {
+            font-weight: 200;
+            font-size: 42px;
+            text-transform: uppercase;
+            letter-spacing: 6px;
+            color: #111;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            font-weight: 300;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--text-light);
+            margin-bottom: 35px;
+        }
+
+        h2 {
+            font-weight: 400;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            color: var(--text-light);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        h2::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background-color: var(--line-color);
+            margin-left: 15px;
+        }
+
+        h2 span.red-dot {
+            display: inline-block;
+            width: 4px;
+            height: 4px;
+            background-color: var(--accent-red);
+            margin-right: 10px;
+        }
+
+        h3 {
+            font-weight: 500;
+            font-size: 13px;
+            margin-bottom: 2px;
+            color: var(--text-main);
+        }
+
+        p {
+            font-size: 11px;
+            color: var(--text-light);
+            margin-bottom: 15px;
+            text-align: justify;
+        }
+
+        .accent {
+            color: var(--accent-red);
+        }
+
+        /* ==========================================================================
+               GRID LAYOUT
+               ========================================================================== */
+        .resume-body {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 40px;
+            flex: 1;
+        }
+
+        .left-col {
+            border-right: 1px solid var(--line-color);
+            padding-right: 30px;
+        }
+
+        .right-col {
+            padding-left: 10px;
+        }
+
+        /* ==========================================================================
+               COMPONENTS & DETAILS
+               ========================================================================== */
+        .contact-item {
+            font-size: 11px;
+            margin-bottom: 10px;
+            color: var(--text-light);
+            display: flex;
+        }
+
+        .contact-item strong {
+            font-weight: 400;
+            width: 60px;
+            color: var(--text-main);
+        }
+
+        .timeline-item {
+            margin-bottom: 22px;
+            position: relative;
+        }
+
+        .timeline-date {
+            font-size: 10px;
+            font-weight: 500;
+            color: var(--accent-red);
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .timeline-location {
+            font-size: 10px;
+            color: var(--text-light);
+            font-style: italic;
+            margin-bottom: 6px;
+        }
+
+        ul.skills-list {
+            list-style: none;
+            padding: 0;
+            margin-bottom: 25px;
+        }
+
+        ul.skills-list li {
+            font-size: 11px;
+            color: var(--text-light);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+        }
+
+        ul.skills-list li::before {
+            content: '';
+            display: inline-block;
+            width: 3px;
+            height: 3px;
+            background-color: var(--text-main);
+            margin-right: 10px;
+        }
+
+        ul.bullet-points {
+            padding-left: 15px;
+            margin-top: 5px;
+            margin-bottom: 0;
+        }
+
+        ul.bullet-points li {
+            font-size: 11px;
+            color: var(--text-light);
+            margin-bottom: 4px;
+        }
+
+        /* ==========================================================================
+               PRINT MEDIA QUERY
+               ========================================================================== */
+        @media print {
+            body {
+                background: none;
+                padding: 0;
+                display: block;
+            }
+            .a4-container {
+                box-shadow: none;
+                margin: 0;
+                width: 210mm;
+                height: 297mm;
+                page-break-after: always;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+
+        /* small tweaks for tight spacing */
+        .compact p {
+            margin-bottom: 6px;
+        }
+        .compact .timeline-item {
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="a4-container">
+
+        <!-- HEADER -->
+        <header>
+            <h1>Daksh <span class="accent">Shrivastav</span></h1>
+            <div class="subtitle">Robotics &amp; Systems Engineer</div>
+        </header>
+
+        <!-- MAIN LAYOUT -->
+        <div class="resume-body">
+
+            <!-- LEFT COLUMN -->
+            <aside class="left-col">
+
+                <!-- Contact -->
+                <section style="margin-bottom: 35px;">
+                    <div class="contact-item">
+                        <strong>Phone</strong> <span>+91 8423875847</span>
+                    </div>
+                    <div class="contact-item">
+                        <strong>Email</strong> <span>daksh8sh@gmail.com</span>
+                    </div>
+                    <div class="contact-item">
+                        <strong>Web</strong> <span>daksh_s.codeberg.page</span>
+                    </div>
+                    <div class="contact-item">
+                        <strong>Base</strong> <span>Greater Noida, NCR, India</span>
+                    </div>
+                    <div class="contact-item" style="margin-top:6px;">
+                        <strong>LinkedIn</strong> <span>/in/dakshshrivastav</span>
+                    </div>
+                </section>
+
+                <!-- Expertise -->
+                <section>
+                    <h2><span class="red-dot"></span>Expertise</h2>
+                    <ul class="skills-list">
+                        <li>Hardware Fabrication &amp; Soldering (SMT)</li>
+                        <li>Robotics &amp; Control Logic</li>
+                        <li>Full-Stack Development (AI/ML)</li>
+                        <li>3D Modeling &amp; Biomedical Design</li>
+                        <li>Sensor Fusion &amp; Diagnostics</li>
+                        <li>Sustainable Engineering &amp; Reverse Engineering</li>
+                    </ul>
+                </section>
+
+                <!-- Software -->
+                <section>
+                    <h2><span class="red-dot"></span>Software</h2>
+                    <ul class="skills-list">
+                        <li>Python (Pandas, NumPy, SciKit, Matplotlib)</li>
+                        <li>C++ &amp; Flutter / Dart</li>
+                        <li>SQL &amp; Linux (Arch)</li>
+                        <li>Git &amp; HTML / CSS / JS</li>
+                        <li>FreeCAD, KiCAD, FPGA (Spartan-7)</li>
+                        <li>Blender &amp; Adobe Creative Suite</li>
+                    </ul>
+                </section>
+
+                <!-- Education -->
+                <section>
+                    <h2><span class="red-dot"></span>Education</h2>
+                    <div class="timeline-item" style="margin-bottom:15px;">
+                        <span class="timeline-date">2025</span>
+                        <h3>Intro to Data Science &amp; AI</h3>
+                        <div class="timeline-location">IIT Madras</div>
+                    </div>
+                    <div class="timeline-item" style="margin-bottom:15px;">
+                        <span class="timeline-date">2023 — 2026</span>
+                        <h3>Robotics Micro Degree</h3>
+                        <div class="timeline-location">FizRobotics</div>
+                    </div>
+                    <div class="timeline-item" style="margin-bottom:15px;">
+                        <span class="timeline-date">2017 — 2026</span>
+                        <h3>Class XII (PCM / AI)</h3>
+                        <div class="timeline-location">Pragyan School</div>
+                    </div>
+                    <div class="timeline-item">
+                        <span class="timeline-date">2024</span>
+                        <h3>Shutterbug Photography &amp; Journalism</h3>
+                        <div class="timeline-location">Hindustan Times</div>
+                    </div>
+                </section>
+
+            </aside>
+
+            <!-- RIGHT COLUMN -->
+            <main class="right-col">
+
+                <!-- Profile -->
+                <section style="margin-bottom: 30px;">
+                    <h2><span class="red-dot"></span>Profile</h2>
+                    <p>
+                        Multidisciplinary robotics and systems engineer with deep expertise in hardware fabrication,
+                        full-stack AI development, and biomedical design. Proven track record in competitive robotics,
+                        reverse-engineering sustainable systems, and building end-to-end smart solutions. Passionate
+                        about integrating hardware, software, and design to solve real-world challenges.
+                    </p>
+                </section>
+
+                <!-- Experience -->
+                <section>
+                    <h2><span class="red-dot"></span>Experience</h2>
+
+                    <div class="timeline-item">
+                        <span class="timeline-date">2022</span>
+                        <h3>IIT Bombay Techfest · RoboSoccer</h3>
+                        <div class="timeline-location">2nd Place · National Podium</div>
+                        <ul class="bullet-points">
+                            <li>Diagnosed critical Bluetooth failure mid-competition; redesigned control logic and fabricated custom DPDT high-current controller within 24 hours.</li>
+                            <li>Top 5 at IIT Delhi Tryst; Regional Finalist at Amity National Youth Robotics Challenge.</li>
+                        </ul>
+                    </div>
+
+                    <div class="timeline-item">
+                        <span class="timeline-date">2025</span>
+                        <h3>Relnk · Ink Recycling</h3>
+                        <div class="timeline-location">Hardware &amp; Reverse Engineering</div>
+                        <ul class="bullet-points">
+                            <li>Reverse-engineered Canon inkjet vacuum system to process waste ink into primary reservoirs.</li>
+                            <li>Achieved 30ml recovery per 20 pages, reducing TCO by 78% vs. OEM (500/135ml).</li>
+                            <li>Bypassed planned obsolescence lockout triggers.</li>
+                        </ul>
+                    </div>
+
+                    <div class="timeline-item">
+                        <span class="timeline-date">2025</span>
+                        <h3>Tray Trail · Cafeteria Management</h3>
+                        <div class="timeline-location">Full-Stack AI · Software</div>
+                        <ul class="bullet-points">
+                            <li>Built AI feedback system using TF-IDF vectorization, k-Means clustering, and Random Forest classification.</li>
+                            <li>Architected Python/FastAPI backend with Flutter/Material 3e frontend for predictive satisfaction metrics.</li>
+                        </ul>
+                    </div>
+
+                    <div class="timeline-item">
+                        <span class="timeline-date">2023</span>
+                        <h3>ADAS Level 2 Demonstrator</h3>
+                        <div class="timeline-location">Systems Integration · OpenCV</div>
+                        <ul class="bullet-points">
+                            <li>Built functional ADAS with lane-keeping, adaptive cruise control, collision avoidance, and traffic sign recognition.</li>
+                            <li>Deployed OpenCV on Raspberry Pi 3B+ with sub-200ms latency; integrated camera/radar/ultrasonic sensors with Arduino Mega 2560 actuation.</li>
+                        </ul>
+                    </div>
+
+                    <div class="timeline-item" style="margin-bottom:0;">
+                        <span class="timeline-date">2022</span>
+                        <h3>Medical Band · Smart Delivery System</h3>
+                        <div class="timeline-location">Biomedical Design · 3D Modeling</div>
+                        <ul class="bullet-points">
+                            <li>Designed wearable smart-band for automated, needle-less medication delivery.</li>
+                            <li>Engineered pre-pressurized vial system with compact form factor; developed haptic UI in Blender prototype.</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- Selected Projects / Distinctions -->
+                <section style="margin-top:8px;">
+                    <h2><span class="red-dot"></span>Distinctions &amp; Olympiads</h2>
+
+                    <div class="timeline-item" style="margin-bottom:12px;">
+                        <h3>PMO Recognition '23</h3>
+                        <p style="margin-bottom:0; font-size:11px; color:var(--text-light);">
+                            Honored for exceptional performance in project management and execution.
+                        </p>
+                    </div>
+
+                    <div class="timeline-item" style="margin-bottom:12px;">
+                        <h3>Pariksha Pe Charcha</h3>
+                        <p style="margin-bottom:0; font-size:11px; color:var(--text-light);">
+                            Selected to participate in the national dialogue on education and well-being.
+                        </p>
+                    </div>
+
+                    <div class="timeline-item" style="margin-bottom:12px;">
+                        <h3>SOF Olympiads</h3>
+                        <p style="margin-bottom:0; font-size:11px; color:var(--text-light);">
+                            NCO: AIR 87 (2022), AIR 109 (2023) · NSO: AIR 1186 (2023) · IGKO: International Rank 615 (2023)
+                        </p>
+                    </div>
+
+                    <div class="timeline-item" style="margin-bottom:0;">
+                        <h3>kamp NASTA</h3>
+                        <p style="margin-bottom:0; font-size:11px; color:var(--text-light);">
+                            AIR 345 (2019)
+                        </p>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+
+    </div>
+
+
+</body></html>

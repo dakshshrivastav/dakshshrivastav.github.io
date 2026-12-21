@@ -108,4 +108,4 @@ window.FmReveal = (() => {
 // Static tiles (home portfolios, software links) enhance on load, with the
 // surface spotlight; résumé picker tiles use a simpler flat hover treatment,
 // and dashboard.js attaches its panels (edge only) after mount.
-window.FmReveal.attachAll(".fm-tile:not(.fm-resume__item)", document, { surface: true });
+window.FmReveal.attachAll(".fm-tile:not(.fm-resume__item), .fm-sel-card", document, { surface: true });

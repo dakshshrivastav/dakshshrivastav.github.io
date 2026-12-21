@@ -15,20 +15,92 @@
 (() => {
   const open = new Map(); // id -> { area, close } (insertion order = recency)
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const inline = window.matchMedia("(max-width: 1099.98px)");
+  const inline = window.matchMedia("(max-width: 959.98px)");
+  const rootStyle = document.documentElement.style;
+
+  const clearAreaBounds = () => {
+    rootStyle.removeProperty("--fm-card-top");
+    rootStyle.removeProperty("--fm-card-right");
+    rootStyle.removeProperty("--fm-card-width");
+    rootStyle.removeProperty("--fm-card-height");
+    rootStyle.removeProperty("--fm-picker-wide-width");
+    rootStyle.removeProperty("--fm-left-left");
+  };
+
+  // Measure the exact union rect of displaced right-area elements inside
+  // .fm-stage so #contact-form and #resume-picker match what they displace.
+  // Also measures the wider work + activity + spokes span for #resume-picker
+  // in list mode before a specific résumé is opened on the left.
+  const syncAreaBounds = () => {
+    if (inline.matches) { clearAreaBounds(); return; }
+    const stage = document.querySelector(".fm-stage");
+    if (!stage) { clearAreaBounds(); return; }
+    const rightNodes = [...stage.querySelectorAll('[data-fm-card-obscure="right"]')]
+      .filter((n) => !n.hidden && n.offsetParent !== null);
+    if (!rightNodes.length) { clearAreaBounds(); return; }
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const n of rightNodes) {
+      const r = n.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      if (r.left < left) left = r.left;
+      if (r.top < top) top = r.top;
+      if (r.right > right) right = r.right;
+      if (r.bottom > bottom) bottom = r.bottom;
+    }
+    if (!Number.isFinite(left) || right <= left || bottom <= top) { clearAreaBounds(); return; }
+    const padY = 16;
+    const clampedTop = Math.max(padY, Math.round(top));
+    const clampedHeight = Math.min(Math.round(bottom - top), window.innerHeight - clampedTop - padY);
+    const clampedRight = Math.max(16, Math.round(window.innerWidth - right));
+    const clampedWidth = Math.min(Math.round(right - left), window.innerWidth - clampedRight - 24);
+    rootStyle.setProperty("--fm-card-top", `${clampedTop}px`);
+    rootStyle.setProperty("--fm-card-right", `${clampedRight}px`);
+    rootStyle.setProperty("--fm-card-height", `${clampedHeight}px`);
+    // On full-width gallery stages (.fm-stage--folio), cap #contact-form at a
+    // generous ~72% of the displaced span so the recessed gallery stays visible
+    // at the left edge while the contact panel fills most of the canvas.
+    const isFolio = stage.classList.contains("fm-stage--folio");
+    if (isFolio && clampedWidth >= 600) {
+      const folioCardWidth = Math.min(Math.round(clampedWidth * 0.72), 1180);
+      rootStyle.setProperty("--fm-card-width", `${folioCardWidth}px`);
+    } else if (clampedWidth >= 420) {
+      rootStyle.setProperty("--fm-card-width", `${clampedWidth}px`);
+    } else {
+      rootStyle.removeProperty("--fm-card-width");
+    }
+    const workNode = stage.querySelector(".fm-stage__work");
+    if (workNode) {
+      const wr = workNode.getBoundingClientRect();
+      if (wr.width && wr.left < left) {
+        const wideWidth = Math.min(Math.round(right - wr.left), window.innerWidth - clampedRight - 24);
+        rootStyle.setProperty("--fm-picker-wide-width", `${wideWidth}px`);
+      }
+    }
+    const leftAnchor = stage.querySelector(".fm-stage__about, .fm-stage__main");
+    if (leftAnchor) {
+      rootStyle.setProperty("--fm-left-left", `${Math.max(24, Math.round(leftAnchor.getBoundingClientRect().left))}px`);
+    }
+  };
+  window.addEventListener("resize", () => {
+    if (open.size > 0) requestAnimationFrame(() => { if (open.size > 0) syncAreaBounds(); });
+  }, { passive: true });
 
   const syncInert = () => {
     const areas = new Set([...open.values()].map((entry) => entry.area));
     // Inline, a left card sits in the same flow as the dashboard stack, so it
     // recedes it too (the established inline convention).
     if (areas.has("left") && inline.matches) areas.add("right");
+    // When #resume-picker is open in wide list mode on desktop (no left paper
+    // open yet), it also covers the work column; recede work alongside right.
+    const wideResume = !inline.matches && open.has("resume") && !open.has("resume-view");
     document.querySelectorAll("[data-fm-card-obscure]").forEach((node) => {
       const area = node.getAttribute("data-fm-card-obscure");
-      const on = areas.has(area);
+      const coveredByWide = wideResume && node.classList.contains("fm-stage__work");
+      const on = areas.has(area) || coveredByWide;
       node.inert = on;
       // The left column goes inert behind the paper but never sinks: the
       // sheet slides over it (owner override in docs/animations.md).
-      node.classList.toggle("is-receded", on && area !== "left");
+      node.classList.toggle("is-receded", (on && area !== "left") || coveredByWide);
     });
   };
 
@@ -45,6 +117,7 @@
     for (const entry of [...open.values()]) entry.forceClose?.();
     open.clear();
     document.body.style.overflowAnchor = "";
+    clearAreaBounds();
     syncInert();
   };
 
@@ -159,6 +232,8 @@
       const nextTrigger = trigger || null;
       if (activeTrigger && activeTrigger !== nextTrigger) setExpanded("false");
       activeTrigger = nextTrigger;
+      // Snapshot the displaced region's exact geometry before receding it.
+      if (![...open.values()].some((e) => e.area === "right")) syncAreaBounds();
       open.delete(id);
       open.set(id, { area, close: closeCard, forceClose });
       place();

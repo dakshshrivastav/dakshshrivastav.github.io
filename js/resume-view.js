@@ -15,7 +15,9 @@
 (() => {
   const host = document.querySelector("[data-fm-resume-view-host]");
   if (!host) return;
-  const inline = window.matchMedia("(max-width: 1099.98px)");
+  const inline = window.matchMedia("(max-width: 959.98px)");
+  const finePointer = window.matchMedia("(pointer: fine)");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const fileFor = (slug) => `resumes/daksh-shrivastav-${slug}.html`;
   const pdfFor = (slug) => `resumes/daksh-shrivastav-${slug}.pdf`;
@@ -74,13 +76,24 @@
   const A4_W = 794;  // 210mm @96dpi
   const A4_H = 1123; // 297mm @96dpi
   const NARROW = 520;
-  const scroll = { t: 0, max: 0 };
+  const OVERSCROLL_MAX = 44;
+  const scroll = { t: 0, target: 0, max: 0 };
   const wiredWindows = new WeakSet();
   let frame = null;
   let observer = null;
   let layoutRaf = 0;
+  let glideRaf = 0;
+  let settleTimer = 0;
+
+  const useResistance = () => !inline.matches && finePointer.matches && !reduceMotion.matches;
+
+  const stopGlide = () => {
+    if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; }
+    if (settleTimer) { window.clearTimeout(settleTimer); settleTimer = 0; }
+  };
 
   const cleanup = () => {
+    stopGlide();
     if (layoutRaf) { cancelAnimationFrame(layoutRaf); layoutRaf = 0; }
     observer?.disconnect();
     observer = null;
@@ -88,6 +101,7 @@
     if (frame) frame.style.transform = "";
     frame = null;
     scroll.t = 0;
+    scroll.target = 0;
     scroll.max = 0;
   };
 
@@ -109,11 +123,61 @@
     const target = inline.matches ? frame : sheet;
     const other = inline.matches ? sheet : frame;
     if (other) other.style.transform = "";
-    if (target) target.style.transform = `translate3d(0, ${scroll.t}px, 0)`;
+    if (target) target.style.transform = `translate3d(0, ${scroll.t.toFixed(2)}px, 0)`;
   };
-  const setT = (t) => {
-    scroll.t = Math.min(0, Math.max(-scroll.max, t));
+  const clampBound = (v) => Math.min(0, Math.max(-scroll.max, v));
+  const stepGlide = () => {
+    glideRaf = 0;
+    const diff = scroll.target - scroll.t;
+    if (Math.abs(diff) < 0.25) {
+      scroll.t = scroll.target;
+      paint();
+      return;
+    }
+    scroll.t += diff * 0.16;
     paint();
+    glideRaf = requestAnimationFrame(stepGlide);
+  };
+  const startGlide = () => {
+    if (!glideRaf) glideRaf = requestAnimationFrame(stepGlide);
+  };
+  const snapBackBounds = () => {
+    const clamped = clampBound(scroll.target);
+    if (clamped !== scroll.target) {
+      scroll.target = clamped;
+      startGlide();
+    }
+  };
+  const setT = (t, { resist = false } = {}) => {
+    if (!resist || !useResistance()) {
+      stopGlide();
+      scroll.t = clampBound(t);
+      scroll.target = scroll.t;
+      paint();
+      return;
+    }
+    // Gentle boundary resistance when pulling past top or bottom on desktop.
+    let next = t;
+    if (next > 0) next = Math.min(OVERSCROLL_MAX, next * 0.22);
+    else if (next < -scroll.max) next = -scroll.max - Math.min(OVERSCROLL_MAX, (-scroll.max - next) * 0.22);
+    scroll.target = next;
+    startGlide();
+  };
+  const nudgeWheel = (rawDy) => {
+    if (!useResistance()) {
+      setT(scroll.t - rawDy);
+      return;
+    }
+    // Weighted paper feel on desktop: slightly damped wheel delta + boundary
+    // resistance that settles smoothly back to the paper edges.
+    const weighted = rawDy * 0.68;
+    const atTop = scroll.target >= 0 && weighted < 0;
+    const atBottom = scroll.target <= -scroll.max && weighted > 0;
+    const delta = atTop || atBottom ? weighted * 0.22 : weighted;
+    scroll.target = Math.min(OVERSCROLL_MAX, Math.max(-scroll.max - OVERSCROLL_MAX, scroll.target - delta));
+    startGlide();
+    if (settleTimer) window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(snapBackBounds, 110);
   };
   const handleKey = (e) => {
     if (e.key === "Escape") {
@@ -123,9 +187,17 @@
     }
     const h = window.innerHeight;
     const step = { ArrowDown: 48, ArrowUp: -48, PageDown: h * 0.9, PageUp: -h * 0.9, " ": h * 0.9 }[e.key];
-    if (step !== undefined) { e.preventDefault(); setT(scroll.t - step); }
-    else if (e.key === "Home") { e.preventDefault(); setT(0); }
-    else if (e.key === "End") { e.preventDefault(); setT(-scroll.max); }
+    if (step !== undefined) {
+      e.preventDefault();
+      if (useResistance()) {
+        scroll.target = clampBound(scroll.target - step);
+        startGlide();
+      } else {
+        setT(scroll.t - step);
+      }
+    }
+    else if (e.key === "Home") { e.preventDefault(); if (useResistance()) { scroll.target = 0; startGlide(); } else setT(0); }
+    else if (e.key === "End") { e.preventDefault(); if (useResistance()) { scroll.target = -scroll.max; startGlide(); } else setT(-scroll.max); }
   };
 
   // Forward wheel/drag/keys from same-origin srcdoc windows directly without
@@ -138,18 +210,18 @@
     let innerDrag = null;
     cw.addEventListener("wheel", (e) => {
       e.preventDefault();
-      setT(scroll.t - (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY));
+      nudgeWheel(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY);
     }, { passive: false });
     cw.addEventListener("pointerdown", (e) => {
       if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-      innerDrag = { y: e.screenY, t: scroll.t };
+      innerDrag = { y: e.screenY, t: scroll.target };
     });
     cw.addEventListener("pointermove", (e) => {
       if (!innerDrag) return;
-      if (e.pointerType === "mouse" && (e.buttons & 1) === 0) { innerDrag = null; return; }
-      setT(innerDrag.t + (e.screenY - innerDrag.y));
+      if (e.pointerType === "mouse" && (e.buttons & 1) === 0) { innerDrag = null; snapBackBounds(); return; }
+      setT(innerDrag.t + (e.screenY - innerDrag.y), { resist: true });
     });
-    const endInnerDrag = () => { innerDrag = null; };
+    const endInnerDrag = () => { if (innerDrag) { innerDrag = null; snapBackBounds(); } };
     cw.addEventListener("pointerup", endInnerDrag);
     cw.addEventListener("pointercancel", endInnerDrag);
     cw.addEventListener("blur", endInnerDrag);
@@ -209,18 +281,18 @@
   card.addEventListener("wheel", (e) => {
     e.preventDefault();
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    setT(scroll.t - dy);
+    nudgeWheel(dy);
   }, { passive: false });
   let drag = null;
   sheet.addEventListener("pointerdown", (e) => {
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-    drag = { y: e.clientY, t: scroll.t };
+    drag = { y: e.clientY, t: scroll.target };
     sheet.setPointerCapture(e.pointerId);
   });
   sheet.addEventListener("pointermove", (e) => {
-    if (drag) setT(drag.t + (e.clientY - drag.y));
+    if (drag) setT(drag.t + (e.clientY - drag.y), { resist: true });
   });
-  const endDrag = () => { drag = null; };
+  const endDrag = () => { if (drag) { drag = null; snapBackBounds(); } };
   sheet.addEventListener("pointerup", endDrag);
   sheet.addEventListener("pointercancel", endDrag);
   sheet.addEventListener("keydown", handleKey);

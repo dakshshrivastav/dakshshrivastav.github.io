@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f1f2f4">
+  <meta name="theme-color" content="#f7f7f8">
   <link rel="icon" type="image/png" sizes="256x256" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="color-scheme" content="light dark">
@@ -12,55 +12,80 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="css/styles.css">
-  <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#13141a":"#f1f2f4";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
+  <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#0a0a0c":"#f7f7f8";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
   <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/resumes/*"}}]},"eagerness":"moderate"}]}</script>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&family=Roboto+Condensed:wght@400&display=swap" rel="stylesheet"></noscript>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet"></noscript>
 </head>
 <body>
   <div class="fm-ambient" aria-hidden="true">
-    <span class="fm-ambient__orb fm-ambient__orb--a"></span>
-    <span class="fm-ambient__orb fm-ambient__orb--b"></span>
-    <span class="fm-ambient__orb fm-ambient__orb--c"></span>
+    <div class="fm-ambient__stage">
+      <span class="fm-ambient__orb fm-ambient__orb--a"></span>
+      <span class="fm-ambient__orb fm-ambient__orb--b"></span>
+      <span class="fm-ambient__orb fm-ambient__orb--c"></span>
+    </div>
     <span class="fm-ambient__acrylic"></span>
   </div>
   <a class="fm-skip-link" href="#main-content">Skip to content</a>
 
-  <main class="home" id="main-content" tabindex="-1">
-    <header class="hero">
-      <div class="hero__copy">
-        <a class="fm-back" href="index.html">← Home</a>
-        <h1 class="fm-heading-xl">Writing</h1>
-        <p class="fm-body-lg fm-muted">Notes on design, fintech and building things.</p>
+  <main class="home fm-stage fm-stage--writing" id="main-content" tabindex="-1">
+    <div class="fm-stage__top" data-fm-card-obscure="left">
+      <p class="fm-stage__meta">Writing · Notes on design, fintech &amp; systems</p>
+      <div class="fm-stage__utils">
+        <div data-fm-theme-host></div>
       </div>
+    </div>
+
+    <header class="fm-stage__skyline" data-fm-card-obscure="left">
+      <h1 class="fm-stage__title">writing</h1>
     </header>
 
-    <section class="fm-section" aria-labelledby="posts-heading">
-      <div class="fm-section__head">
-        <h2 class="fm-heading-md" id="posts-heading">Posts</h2>
-      </div>
-      <div class="fm-blog-list" data-fm-blog-list></div>
-    </section>
+    <div class="fm-stage__main fm-stage__main--writing">
+      <section class="fm-stage__col fm-stage__about" aria-labelledby="writing-about-heading">
+        <h2 class="fm-stage__col-title" id="writing-about-heading" data-fm-card-obscure="left">notes</h2>
+        <div class="fm-intro" data-fm-card-obscure="left">
+          <p class="fm-intro__lead">Short essays on interfaces, fintech systems, and hardware builds as they ship.</p>
+          <div class="fm-intro__actions">
+            <button class="fm-btn fm-btn--primary" type="button" data-fm-app-open="contact-form" aria-expanded="false" aria-controls="contact-form">
+              Send a message
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
 
-    <section class="fm-section">
-      <p class="fm-caption">Want to talk? <a href="#contact-form" data-fm-contact-link>Send a message</a>.</p>
-      <div data-fm-contact-host></div>
-    </section>
+      <section class="fm-stage__col fm-stage__band fm-stage__posts" data-fm-card-obscure="right" aria-labelledby="posts-heading">
+        <h2 class="fm-stage__col-title" id="posts-heading">posts</h2>
+        <div class="fm-blog-list" data-fm-blog-list></div>
+      </section>
 
-    <footer class="home-footer">
+      <aside class="fm-spokes fm-stage__band" data-fm-card-obscure="right" aria-label="Sections">
+        <a class="fm-spokes__circle" href="index.html" data-fm-back aria-label="Go back">←</a>
+        <nav class="fm-spokes__links" aria-label="Pages">
+          <a class="fm-spokes__link" href="index.html">home</a>
+          <a class="fm-spokes__link" href="design.html">design</a>
+          <a class="fm-spokes__link" href="software.html">software</a>
+          <a class="fm-spokes__link" href="hardware.html">hardware</a>
+          <a class="fm-spokes__link" href="blog.html" aria-current="page">writing</a>
+        </nav>
+      </aside>
+    </div>
+
+    <div data-fm-contact-host></div>
+
+    <footer class="fm-stage__foot" data-fm-card-obscure="left">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
-      <div data-fm-theme-host></div>
     </footer>
   </main>
 
   <script src="js/theme-control.js" defer></script>
   <script src="js/cards.js" defer></script>
+  <script src="js/dom.js" defer></script>
   <script src="js/contact-form.js" defer></script>
   <script src="js/transitions.js" defer></script>
   <script src="js/ambient.js" defer></script>
   <script src="js/posts.js" defer></script>
-  <script src="js/dom.js" defer></script>
   <script src="js/blog.js" defer></script>
 </body>
 </html>

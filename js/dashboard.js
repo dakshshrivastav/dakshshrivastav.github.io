@@ -36,6 +36,34 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const inline = window.matchMedia("(max-width: 1099.98px)");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+// Optional live music / presence config for the Zune-style "On repeat" tile
+// inside activity. Works with YouTube Music via either:
+//   - { provider: "listenbrainz", user: "<username>" }  (pair YT Music with Web Scrobbler or Pano Scrobbler; zero API key)
+//   - { provider: "lanyard", userId: "<discord_snowflake_id>" } (live Discord RPC for YouTube Music or Spotify)
+//   - { provider: "static", track: "…", artist: "…", album: "…", cover: "…", href: "…" }
+// Leave provider empty until connected; shows a calm Zune idle tile.
+const LISTENING = window.FmListening || { provider: "", user: "", userId: "" };
+
+const LANG_COLORS = {
+  JavaScript: "#f1e05a",
+  TypeScript: "#3178c6",
+  CSS: "#663399",
+  HTML: "#e34c26",
+  Rust: "#dea584",
+  Python: "#3572a5",
+  C: "#555555",
+  "C++": "#f34b7d",
+  Go: "#00add8",
+  Shell: "#89e051",
+  Swift: "#f05138",
+  Java: "#b07219",
+  Kotlin: "#a97bff",
+  Vue: "#41b883",
+  Svelte: "#ff3e00",
+  Astro: "#ff5a03",
+};
+const langColor = (name) => LANG_COLORS[name] || "var(--blue)";
+
 // Social links — GitHub, LinkedIn, and Twitter/X with Bluesky integrated
 // into the same row (alt link) instead of a separate item.
 const SOCIALS = [
@@ -172,50 +200,43 @@ const unmount = () => {
 
 const mount = () => {
   const host = document.querySelector("[data-fm-dashboard-host]");
-  if (!host) { unmount(); return; }
+  if (!host) {
+    unmount();
+    return;
+  }
   if (host === mountedHost && activeRoot?.isConnected) return;
   unmount();
   mountedHost = host;
   const gen = ++mountGen;
   ensureFetch();
 
-  // The obscure marker lives on each panel, not the host: an inline app card
-  // is placed between panels while open (cards.js) and must stay outside the
-  // inert subtree it sits in the middle of.
-  const TEMPLATE = `
-    <section class="fm-dashboard" aria-label="Dashboard">
-      <div class="fm-dashboard__panels">
-        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-resume">
-          <div class="fm-panel__head"><h3 class="fm-panel__title" id="fm-dash-resume">Résumé</h3></div>
-          <div class="fm-dash-resume">
-            <span class="fm-caption">Hiring? Grab a résumé tailored to the role.</span>
-            <button class="fm-btn fm-btn--primary" type="button" data-fm-resume-open aria-expanded="false" aria-controls="resume-picker">
-              Choose a résumé
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
-            </button>
-          </div>
-        </section>
+  const externalPostsEl = document.querySelector("[data-fm-posts-external]");
 
-        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-gh">
-          <div class="fm-panel__head">
-            <h3 class="fm-panel__title" id="fm-dash-gh">GitHub activity</h3>
+  // Open-air borderless Activity view: content directly on the ground, zero
+  // boxed admin panels. Each band carries data-fm-card-obscure="right" so
+  // opening a right-hand app card recedes them in the 60/50/40ms depth wave.
+  const TEMPLATE = `
+    <div class="fm-dashboard fm-live" aria-label="Live activity">
+      <div class="fm-dashboard__panels fm-live__stack">
+        <section class="fm-live__band fm-live__gh" data-fm-card-obscure="right" aria-labelledby="fm-dash-gh">
+          <div class="fm-live__metrics">
+            <div class="fm-live__hero-stat">
+              <span class="fm-live__figure fm-number" data-fm-total>—</span>
+              <span class="fm-live__label" id="fm-dash-gh">contributions</span>
+            </div>
+            <div class="fm-live__substats">
+              <div class="fm-live__mini">
+                <span class="fm-live__mini-val fm-number" data-fm-repos-count>—</span>
+                <span class="fm-live__mini-label">public repos</span>
+              </div>
+              <div class="fm-live__mini">
+                <span class="fm-live__mini-val fm-number" data-fm-stars>—</span>
+                <span class="fm-live__mini-label">stars</span>
+              </div>
+            </div>
             <span class="fm-select-wrap fm-year">
               <select class="fm-select fm-year__select" data-fm-year aria-label="Contribution year"></select>
             </span>
-          </div>
-          <div class="fm-stats">
-            <div class="fm-stat fm-stat--featured">
-              <span class="fm-stat__value fm-number" data-fm-total>—</span>
-              <span class="fm-stat__label">Contributions</span>
-            </div>
-            <div class="fm-stat">
-              <span class="fm-stat__value fm-number" data-fm-repos-count>—</span>
-              <span class="fm-stat__label">Public repos</span>
-            </div>
-            <div class="fm-stat">
-              <span class="fm-stat__value fm-number" data-fm-stars>—</span>
-              <span class="fm-stat__label">Stars earned</span>
-            </div>
           </div>
           <div class="fm-contrib__chart">
             <div class="fm-contrib__days" aria-hidden="true">
@@ -226,30 +247,61 @@ const mount = () => {
               <div class="fm-contrib__cells" data-fm-cells role="img" aria-label="Contribution heatmap"></div>
             </div>
           </div>
-          <div class="fm-contrib__legend">
-            <span>Less</span>
-            <span class="fm-contrib__scale" aria-hidden="true">
-              <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>
-            </span>
-            <span>More</span>
+          <div class="fm-live__chart-foot">
+            <p class="fm-caption fm-contrib__repos" data-fm-repos></p>
+            <div class="fm-contrib__legend">
+              <span>Less</span>
+              <span class="fm-contrib__scale" aria-hidden="true">
+                <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>
+              </span>
+              <span>More</span>
+            </div>
           </div>
-          <p class="fm-caption fm-contrib__repos" data-fm-repos></p>
         </section>
 
-        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-writing">
-          <div class="fm-panel__head">
-            <h3 class="fm-panel__title" id="fm-dash-writing">Writing</h3>
-            <a class="fm-caption" href="${BLOG_URL}">All posts<span aria-hidden="true"> →</span></a>
+        <section class="fm-live__band fm-live__pulse" data-fm-card-obscure="right" aria-label="Right now">
+          <div class="fm-pulse-grid">
+            <a class="fm-pulse-card fm-pulse-card--repo" data-fm-recent-link href="https://github.com/${USER}" target="_blank" rel="noopener">
+              <div class="fm-pulse-card__head">
+                <span class="fm-pulse-card__kicker">Recently worked on</span>
+                <span class="fm-pulse-card__age" data-fm-recent-age></span>
+                <span class="fm-pulse-card__arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="fm-pulse-card__title" data-fm-recent-name>—</div>
+              <div class="fm-lang-bar" data-fm-lang-bar aria-hidden="true"></div>
+              <div class="fm-lang-legend" data-fm-lang-legend></div>
+            </a>
+
+            <div class="fm-pulse-card fm-pulse-card--music" data-fm-listening-card>
+              <div class="fm-zune-art" data-fm-listening-art aria-hidden="true">
+                <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"/><circle cx="24" cy="24" r="5" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.8"/><circle cx="24" cy="24" r="1.5" fill="currentColor"/></svg>
+              </div>
+              <div class="fm-zune-meta">
+                <span class="fm-pulse-card__kicker" data-fm-listening-kicker>On repeat</span>
+                <span class="fm-zune-track" data-fm-listening-track>Nothing playing right now</span>
+                <span class="fm-zune-artist" data-fm-listening-artist>YouTube Music</span>
+                <span class="fm-zune-album" data-fm-listening-album></span>
+              </div>
+            </div>
           </div>
-          <div class="fm-posts" data-fm-posts></div>
         </section>
 
-        <section class="fm-panel" data-fm-card-obscure="right" aria-labelledby="fm-dash-socials">
-          <div class="fm-panel__head"><h3 class="fm-panel__title" id="fm-dash-socials">Socials</h3></div>
-          <div class="fm-socials" data-fm-socials></div>
-        </section>
+        <div class="fm-live__cols">
+          ${externalPostsEl ? "" : `
+          <section class="fm-live__band" data-fm-card-obscure="right" aria-labelledby="fm-dash-writing">
+            <div class="fm-live__subhead">
+              <h3 class="fm-live__title" id="fm-dash-writing">Writing</h3>
+              <a class="fm-live__all" href="${BLOG_URL}">All posts<span aria-hidden="true"> →</span></a>
+            </div>
+            <div class="fm-posts" data-fm-posts></div>
+          </section>`}
+
+          <section class="fm-live__band" data-fm-card-obscure="right" aria-label="Social links">
+            <div class="fm-socials" data-fm-socials></div>
+          </section>
+        </div>
       </div>
-    </section>
+    </div>
   `;
 
   const tpl = document.createElement("template");
@@ -257,13 +309,12 @@ const mount = () => {
   const root = tpl.content.firstElementChild;
   activeRoot = root;
 
-  // On desktop (>=1100px) the fixed dashboard mounts right after <main.home>
-  // so .home's entrance/exit transform never traps it as a containing block —
-  // letting it deal in immediately at 0ms instead of waiting 420ms. Inline
-  // (<1100px) it lives inside [data-fm-dashboard-host] in normal document flow.
+  // Inside a Metro stage (live.html), the dashboard lives in-flow at every
+  // viewport width rather than hoisting out to document.body.
+  const inStage = Boolean(host.closest(".fm-stage, [data-fm-panorama]"));
   const place = () => {
     if (!root.isConnected && !host.isConnected) return;
-    if (inline.matches) {
+    if (inStage || inline.matches) {
       if (root.parentNode !== host) host.replaceChildren(root);
     } else {
       const main = document.querySelector("main.home");
@@ -280,10 +331,21 @@ const mount = () => {
   const starsEl = root.querySelector("[data-fm-stars]");
   const monthsEl = root.querySelector("[data-fm-months]");
   const cellsEl = root.querySelector("[data-fm-cells]");
-  const statsEl = root.querySelector(".fm-stats");
+  const statsEl = root.querySelector(".fm-live__metrics, .fm-stats");
   const chartEl = root.querySelector(".fm-contrib__chart");
   const reposEl = root.querySelector("[data-fm-repos]");
-  const postsEl = root.querySelector("[data-fm-posts]");
+  const recentLinkEl = root.querySelector("[data-fm-recent-link]");
+  const recentNameEl = root.querySelector("[data-fm-recent-name]");
+  const recentAgeEl = root.querySelector("[data-fm-recent-age]");
+  const langBarEl = root.querySelector("[data-fm-lang-bar]");
+  const langLegendEl = root.querySelector("[data-fm-lang-legend]");
+  const listeningCardEl = root.querySelector("[data-fm-listening-card]");
+  const listeningKickerEl = root.querySelector("[data-fm-listening-kicker]");
+  const listeningArtEl = root.querySelector("[data-fm-listening-art]");
+  const listeningTrackEl = root.querySelector("[data-fm-listening-track]");
+  const listeningArtistEl = root.querySelector("[data-fm-listening-artist]");
+  const listeningAlbumEl = root.querySelector("[data-fm-listening-album]");
+  const postsEl = externalPostsEl || root.querySelector("[data-fm-posts]");
   const socialsEl = root.querySelector("[data-fm-socials]");
   const yearSelect = root.querySelector("[data-fm-year]");
 
@@ -292,10 +354,11 @@ const mount = () => {
   // Re-trigger the settle-in rise on regions whose content just changed
   // (skeleton → data, year switch) with a single shared reflow.
   const settle = (...nodes) => {
-    if (!nodes.length) return;
-    for (const node of nodes) node.classList.remove("is-entering");
-    void nodes[0].offsetWidth;
-    for (const node of nodes) node.classList.add("is-entering");
+    const valid = nodes.filter(Boolean);
+    if (!valid.length) return;
+    for (const node of valid) node.classList.remove("is-entering");
+    void valid[0].offsetWidth;
+    for (const node of valid) node.classList.add("is-entering");
   };
 
   // ---- date helpers (local time) ----
@@ -496,17 +559,248 @@ const mount = () => {
   };
 
   // ---- writing (native blog, shared posts.js) + socials ----
+  const relativeAge = (isoDate) => {
+    if (!isoDate) return "";
+    const diffMs = Date.now() - new Date(isoDate).getTime();
+    if (!Number.isFinite(diffMs) || diffMs < 0) return "";
+    const days = Math.floor(diffMs / DAY);
+    if (days <= 0) return "today";
+    if (days === 1) return "1d ago";
+    if (days < 30) return `${days}d ago`;
+    const months = Math.floor(days / 30);
+    return months === 1 ? "1mo ago" : `${months}mo ago`;
+  };
+
+  const renderLanguages = (langMap) => {
+    if (!langBarEl || !langLegendEl) return;
+    const entries = Object.entries(langMap || {}).filter(([, v]) => typeof v === "number" && v > 0);
+    if (!entries.length) {
+      langBarEl.replaceChildren();
+      langLegendEl.replaceChildren();
+      return;
+    }
+    const total = entries.reduce((sum, [, v]) => sum + v, 0);
+    const top = entries.sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const barFrag = document.createDocumentFragment();
+    const legFrag = document.createDocumentFragment();
+    for (const [name, bytes] of top) {
+      const pct = Math.max(1, Math.round((bytes / total) * 100));
+      const seg = el("span", "fm-lang-bar__seg");
+      seg.style.width = `${(bytes / total) * 100}%`;
+      seg.style.background = langColor(name);
+      seg.title = `${name} ${pct}%`;
+      barFrag.append(seg);
+
+      const item = el("span", "fm-lang-legend__item");
+      const swatch = el("i", "fm-lang-legend__swatch");
+      swatch.style.background = langColor(name);
+      item.append(swatch, el("span", "fm-lang-legend__name", name), el("span", "fm-lang-legend__pct fm-number", `${pct}%`));
+      legFrag.append(item);
+    }
+    langBarEl.replaceChildren(barFrag);
+    langLegendEl.replaceChildren(legFrag);
+  };
+
+  const fetchRepoLanguages = async (fullName, primaryLang) => {
+    const langCacheKey = `fm-gh-langs:${fullName}`;
+    try {
+      const raw = localStorage.getItem(langCacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.data && Date.now() - parsed.ts <= CACHE_TTL) {
+          renderLanguages(parsed.data);
+          return;
+        }
+      }
+    } catch { /* ignore */ }
+    if (primaryLang) renderLanguages({ [primaryLang]: 1 });
+    try {
+      const map = await getJSON(`https://api.github.com/repos/${fullName}/languages`);
+      if (gen !== mountGen || !langBarEl?.isConnected) return;
+      if (map && Object.keys(map).length) {
+        try { localStorage.setItem(langCacheKey, JSON.stringify({ ts: Date.now(), data: map })); } catch { /* ignore */ }
+        renderLanguages(map);
+      }
+    } catch { /* keep primaryLang fallback */ }
+  };
+
+  const renderRecentProject = (repos, events) => {
+    if (!recentNameEl || !recentLinkEl) return;
+    let picked = null;
+    if (Array.isArray(repos) && repos.length) {
+      const own = repos.filter((r) => !r.fork);
+      const list = own.length ? own : repos;
+      const sorted = [...list].sort((a, b) =>
+        new Date(b.pushed_at || b.updated_at || 0).getTime() - new Date(a.pushed_at || a.updated_at || 0).getTime(),
+      );
+      const top = sorted[0];
+      if (top?.name) {
+        picked = {
+          name: top.name,
+          fullName: top.full_name || `${USER}/${top.name}`,
+          href: top.html_url || `https://github.com/${USER}/${top.name}`,
+          age: relativeAge(top.pushed_at || top.updated_at),
+          language: top.language || "",
+        };
+      }
+    }
+    if (!picked && Array.isArray(events)) {
+      const push = events.find((e) => e.type === "PushEvent" && e.repo?.name);
+      if (push) {
+        const full = push.repo.name;
+        picked = {
+          name: full.startsWith(`${USER}/`) ? full.slice(USER.length + 1) : full,
+          fullName: full,
+          href: `https://github.com/${full}`,
+          age: relativeAge(push.created_at),
+          language: "",
+        };
+      }
+    }
+    if (!picked) {
+      const snapContribs = snapshot()?.contributed;
+      const ownSnap = Array.isArray(snapContribs)
+        ? snapContribs.find((n) => n.startsWith(`${USER}/`)) || snapContribs[0]
+        : null;
+      if (ownSnap) {
+        picked = {
+          name: ownSnap.startsWith(`${USER}/`) ? ownSnap.slice(USER.length + 1) : ownSnap,
+          fullName: ownSnap,
+          href: `https://github.com/${ownSnap}`,
+          age: "",
+          language: "",
+        };
+      }
+    }
+    if (!picked) return;
+    recentLinkEl.href = picked.href;
+    recentNameEl.textContent = picked.name;
+    if (recentAgeEl) recentAgeEl.textContent = picked.age;
+    fetchRepoLanguages(picked.fullName, picked.language);
+  };
+
+  const loadListening = async () => {
+    if (!listeningTrackEl) return;
+    const cfg = LISTENING || {};
+    const applyTrack = ({ kicker, track, artist, album, cover, href }) => {
+      if (!track || !listeningTrackEl.isConnected) return;
+      if (kicker && listeningKickerEl) listeningKickerEl.textContent = kicker;
+      listeningTrackEl.textContent = track;
+      if (listeningArtistEl) listeningArtistEl.textContent = artist || "";
+      if (listeningAlbumEl) listeningAlbumEl.textContent = album || "";
+      if (cover && /^https:\/\//.test(cover) && listeningArtEl) {
+        const img = document.createElement("img");
+        img.src = cover;
+        img.alt = album ? `${album} cover` : `${track} cover`;
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.onerror = () => img.remove();
+        listeningArtEl.replaceChildren(img);
+      }
+      if (href && /^https:\/\//.test(href) && listeningCardEl && listeningCardEl.tagName !== "A") {
+        const link = el("a", "fm-pulse-card fm-pulse-card--music");
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noopener";
+        while (listeningCardEl.firstChild) link.append(listeningCardEl.firstChild);
+        listeningCardEl.replaceWith(link);
+      }
+    };
+    if (cfg.provider === "static" && cfg.track) {
+      applyTrack({ kicker: "On repeat", track: cfg.track, artist: cfg.artist, album: cfg.album, cover: cfg.cover, href: cfg.href });
+      return;
+    }
+    if (cfg.provider === "listenbrainz" && cfg.user) {
+      try {
+        const u = encodeURIComponent(cfg.user);
+        const now = await getJSON(`https://api.listenbrainz.org/1/user/${u}/playing-now`);
+        const live = now?.payload?.listens?.[0]?.track_metadata;
+        if (live?.track_name) {
+          const mbid = live.mbid_mapping?.caa_release_mbid || live.additional_info?.release_mbid;
+          applyTrack({
+            kicker: "Listening now",
+            track: live.track_name,
+            artist: live.artist_name || "",
+            album: live.release_name || "",
+            cover: mbid ? `https://coverartarchive.org/release/${encodeURIComponent(mbid)}/front-250` : "",
+            href: `https://listenbrainz.org/user/${u}/`,
+          });
+          return;
+        }
+        const recent = await getJSON(`https://api.listenbrainz.org/1/user/${u}/listens?count=1`);
+        const prev = recent?.payload?.listens?.[0]?.track_metadata;
+        if (prev?.track_name) {
+          const mbid = prev.mbid_mapping?.caa_release_mbid || prev.additional_info?.release_mbid;
+          applyTrack({
+            kicker: "On repeat",
+            track: prev.track_name,
+            artist: prev.artist_name || "",
+            album: prev.release_name || "",
+            cover: mbid ? `https://coverartarchive.org/release/${encodeURIComponent(mbid)}/front-250` : "",
+            href: `https://listenbrainz.org/user/${u}/`,
+          });
+        }
+      } catch { /* stay in calm idle Zune state */ }
+      return;
+    }
+    if (cfg.provider === "lanyard" && cfg.userId) {
+      try {
+        const res = await getJSON(`https://api.lanyard.rest/v1/users/${encodeURIComponent(cfg.userId)}`);
+        const activities = Array.isArray(res?.data?.activities) ? res.data.activities : [];
+        const ytm = activities.find((a) => /youtube music/i.test(a.name || ""));
+        if (ytm?.details) {
+          let cover = "";
+          const rawImg = ytm.assets?.large_image || "";
+          if (rawImg.startsWith("mp:external/")) {
+            const idx = rawImg.indexOf("/https/");
+            if (idx !== -1) cover = `https://${rawImg.slice(idx + 7)}`;
+          } else if (/^https:\/\//.test(rawImg)) {
+            cover = rawImg;
+          }
+          applyTrack({
+            kicker: "Listening now",
+            track: ytm.details,
+            artist: ytm.state || "",
+            album: ytm.assets?.large_text && ytm.assets.large_text !== ytm.name ? ytm.assets.large_text : "",
+            cover,
+          });
+          return;
+        }
+        const sp = res?.data?.spotify;
+        if (sp?.song) {
+          applyTrack({
+            kicker: "Listening now",
+            track: sp.song,
+            artist: sp.artist || "",
+            album: sp.album || "",
+            cover: sp.album_art_url || "",
+            href: sp.track_id ? `https://open.spotify.com/track/${sp.track_id}` : "",
+          });
+        }
+      } catch { /* stay in calm idle Zune state */ }
+    }
+  };
+
   const renderPosts = () => {
+    if (!postsEl) return;
     const posts = Array.isArray(window.FmPosts) ? window.FmPosts : [];
     if (posts.length === 0) {
-      postsEl.replaceChildren(el("p", "fm-caption", "Essays and notes on design, fintech and building things — coming soon."));
+      const wrap = el("div", "fm-writing-empty");
+      wrap.append(
+        el("p", "fm-writing-empty__lead", "First notes in progress."),
+        el("p", "fm-caption fm-writing-empty__sub", "Short essays on interfaces, fintech systems, and hardware builds will live here as they ship."),
+      );
+      postsEl.replaceChildren(wrap);
       return;
     }
     const frag = document.createDocumentFragment();
     for (const post of posts.slice(0, 4)) {
-      const a = el("a", "fm-post");
+      const a = el("a", "fm-post fm-post--editorial");
       a.href = `blog/${post.slug}.html`;
-      a.append(el("span", "fm-post__title", post.title), el("span", "fm-post__date fm-number", post.date));
+      const head = el("span", "fm-post__head");
+      head.append(el("span", "fm-post__title", post.title), el("span", "fm-post__date fm-number", post.date));
+      a.append(head);
+      if (post.summary) a.append(el("span", "fm-post__summary", post.summary));
       frag.append(a);
     }
     postsEl.replaceChildren(frag);
@@ -580,6 +874,7 @@ const mount = () => {
     }
     renderRepos(events);
     renderStats(repos);
+    renderRecentProject(repos, events);
   };
 
   const load = async () => {
@@ -593,6 +888,7 @@ const mount = () => {
 
   renderPosts();
   renderSocials();
+  loadListening();
   load();
   // Cursor-following reveal highlight on the panels, via the shared FmReveal
   // module (js/reveal.js, loaded first). Falls back to the kit's flat hover
