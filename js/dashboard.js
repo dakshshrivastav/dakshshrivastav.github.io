@@ -243,9 +243,11 @@ let mountedHost = null;
 let activeRoot = null;
 let teardown = null;
 let mountGen = 0;
+let relayoutMonths = null;
 
 const unmount = () => {
   mountGen++;
+  relayoutMonths = null;
   teardown?.();
   teardown = null;
   activeRoot?.remove();
@@ -452,6 +454,7 @@ const mount = () => {
       if (gen === mountGen) layoutMonthLabels();
     });
   };
+  relayoutMonths = scheduleMonthLabels;
 
   const renderHeatmap = (year, contribs, total, { animate = true } = {}) => {
     const map = new Map(contribs.map((c) => [c.date, c]));
@@ -996,5 +999,5 @@ window.addEventListener("pageshow", (event) => {
   panels.forEach((panel) => { panel.style.animation = ""; });
 });
 
-window.FmDashboard = { mount, unmount };
+window.FmDashboard = { mount, unmount, relayout: () => relayoutMonths?.() };
 })();

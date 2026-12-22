@@ -49,6 +49,9 @@
     html { overscroll-behavior: contain; touch-action: none; overflow: hidden !important; }
     html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; min-width: 0 !important; display: block !important; }
     .a4-container { box-shadow: none !important; }
+    @media (max-width: 1023.98px) {
+      html { touch-action: pan-y !important; overflow-y: auto !important; }
+    }
     @media (max-width: 520px) {
       .a4-container { width: 100% !important; height: auto !important; padding: 24px 20px !important; }
       .resume-body { grid-template-columns: 1fr !important; gap: 24px !important; }
@@ -58,6 +61,15 @@
 
   const TEMPLATE = `
     <div class="fm-app-form fm-resume-view" id="resume-view" role="dialog" aria-label="Résumé" hidden>
+      <div class="fm-resume-view__bar">
+        <button class="fm-back fm-resume__back" type="button" data-fm-view-back>← All résumés</button>
+        <div class="fm-resume-view__bar-actions">
+          <a class="fm-btn fm-btn--primary fm-resume-view__dl" href="#" data-fm-view-download download hidden>Download PDF</a>
+          <button class="fm-icon-btn" type="button" data-fm-view-close aria-label="Close résumé">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
       <div class="fm-resume-view__sheet" data-fm-view-sheet tabindex="0" role="document"></div>
     </div>
   `;
@@ -204,7 +216,7 @@
       nudgeWheel(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY);
     }, { passive: false });
     cw.addEventListener("pointerdown", (e) => {
-      if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (inline.matches || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
       innerDrag = { y: e.screenY, t: scroll.target };
     });
     cw.addEventListener("pointermove", (e) => {
@@ -252,11 +264,14 @@
         frame.style.zoom = `${scale}`;
       }
     }
+    if (inline.matches) {
+      scroll.max = 0;
+      setT(0);
+      return;
+    }
     const paperH = frame.getBoundingClientRect().height;
     const restTop = card.getBoundingClientRect().top;
-    const room = inline.matches
-      ? sheet.clientHeight
-      : window.innerHeight - parseFloat(getComputedStyle(card).top) - restTop;
+    const room = window.innerHeight - parseFloat(getComputedStyle(card).top) - restTop;
     scroll.max = Math.max(0, paperH - room);
     setT(scroll.t);
   };
@@ -286,20 +301,29 @@
       area: "left",
       node: card,
       focusSelector: "[data-fm-view-sheet]",
-      closeAnimation: "fm-paper-out",
+      closeAnimation: () => (inline.matches ? "fm-metro-app-close" : "fm-paper-out"),
       onClose: cleanup,
       // Inline: the sheet unfolds right below the picker card it came from.
       inlineAnchor: (trigger) => trigger?.closest(".fm-app-form") || document.getElementById("resume-picker"),
     });
 
+    const viewBack = card.querySelector("[data-fm-view-back]");
+    const viewClose = card.querySelector("[data-fm-view-close]");
+    viewBack?.addEventListener("click", () => shell?.close?.());
+    viewClose?.addEventListener("click", () => {
+      shell?.close?.();
+      window.FmResume?.close?.();
+    });
+
     const onWheel = (e) => {
+      if (inline.matches) return;
       e.preventDefault();
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       nudgeWheel(dy);
     };
     let drag = null;
     const onPointerDown = (e) => {
-      if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (inline.matches || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
       drag = { y: e.clientY, t: scroll.target };
       sheet.setPointerCapture(e.pointerId);
     };
@@ -350,6 +374,19 @@
     card.setAttribute("aria-label", `${variant.role} résumé`);
     sheet.setAttribute("aria-label", `${variant.role} résumé`);
     sheet.replaceChildren();
+    const dlLink = card.querySelector("[data-fm-view-download]");
+    if (dlLink) {
+      dlLink.hidden = true;
+      const pdfHref = pdfFor(variant.slug);
+      fetch(pdfHref, { method: "HEAD" })
+        .then((res) => {
+          if (gen !== seq || !res.ok || !dlLink.isConnected) return;
+          dlLink.href = pdfHref;
+          dlLink.download = pdfHref.slice(pdfHref.lastIndexOf("/") + 1);
+          dlLink.hidden = false;
+        })
+        .catch(() => {});
+    }
     shell.open(trigger);
 
     const href = fileFor(variant.slug);

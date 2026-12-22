@@ -120,6 +120,8 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: env(safe-area-inset-top, 0px);
   -webkit-text-size-adjust: 100%;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   /* Components carry their own :active press feedback; the browser's tap
      flash would fight it. */
   -webkit-tap-highlight-color: transparent;
@@ -135,6 +137,23 @@ body {
   font-kerning: normal;
   font-feature-settings: "kern", "liga", "calt";
   -webkit-font-smoothing: antialiased;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.fm-app-form::-webkit-scrollbar,
+.fm-resume-view__sheet::-webkit-scrollbar,
+.fm-stage--writing .fm-blog-list::-webkit-scrollbar,
+.folio-detail::-webkit-scrollbar {
+  display: none;
+}
+.fm-app-form,
+.fm-resume-view__sheet,
+.fm-stage--writing .fm-blog-list,
+.folio-detail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 button,
 input,
@@ -1120,10 +1139,21 @@ button,
     height: 0;
     overflow: hidden;
   }
-  /* Reserve gallery height before showcase.js hydrates so footer/spokes do not
-     shift down on cold load (fixes mobile CLS on design/software/hardware). */
+  /* Reserve gallery height only before showcase.js hydrates so footer does not
+     shift on cold load, then shrink naturally on filtered tabs. */
+  .fm-stage--folio .folio-viewport:not(.is-hydrated) {
+    min-height: 68svh;
+  }
+  .fm-stage--folio .folio-viewport.is-hydrated {
+    min-height: 0;
+  }
   .fm-stage--folio .folio-viewport {
-    min-height: 100svh;
+    margin-left: 0;
+    padding-left: 0;
+    touch-action: pan-y;
+  }
+  .folio-track {
+    gap: 20px;
   }
   .folio-pane {
     align-self: flex-start;
@@ -1204,17 +1234,19 @@ button,
 .home.fm-stage:not(.is-js-motion) .fm-stage__main > :not(.fm-spokes):not(.folio-viewport):nth-child(3),
 .home.fm-stage:not(.is-js-motion) .folio-pane.is-active .folio-piece:nth-child(3) { animation-delay: 90ms; }
 .home.fm-stage:not(.is-js-motion) .folio-pane.is-active .folio-piece:nth-child(4) { animation-delay: 120ms; }
-.home.fm-stage:not(.is-js-motion) .fm-spokes__circle,
-.home.fm-stage:not(.is-js-motion) .fm-spokes__link {
-  transform-origin: -20px 50%;
-  animation: fm-spoke-turn-in 380ms var(--ease-out) backwards;
+@media (min-width: 1024px) {
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__circle,
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__link {
+    transform-origin: -20px 50%;
+    animation: fm-spoke-turn-in 380ms var(--ease-out) backwards;
+  }
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__circle { animation-delay: 25ms; }
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(1) { animation-delay: 50ms; }
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(2) { animation-delay: 75ms; }
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(3) { animation-delay: 100ms; }
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(4) { animation-delay: 125ms; }
+  .home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(5) { animation-delay: 150ms; }
 }
-.home.fm-stage:not(.is-js-motion) .fm-spokes__circle { animation-delay: 25ms; }
-.home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(1) { animation-delay: 50ms; }
-.home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(2) { animation-delay: 75ms; }
-.home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(3) { animation-delay: 100ms; }
-.home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(4) { animation-delay: 125ms; }
-.home.fm-stage:not(.is-js-motion) .fm-spokes__link:nth-child(5) { animation-delay: 150ms; }
 .home.fm-stage.is-leaving:not(.is-js-motion) {
   animation: none;
   pointer-events: none;
@@ -2372,26 +2404,95 @@ body.fm-resume-backdrop::after {
     opacity 420ms var(--ease-in-out),
     visibility 0s linear 0s;
 }
-@media (max-width: 959.98px) {
-  /* Inline: .fm-dashboard__panels is a stacking context (container-type), so
-     lift it above the z-index 35 backdrop while the inline résumé sheet is open. */
-  .fm-dashboard__panels:has(#resume-view:not([hidden])) {
-    position: relative;
-    z-index: 40;
-  }
-}
 @media (max-width: 1023.98px) {
-  /* Inline: lift the active résumé picker, sheet, and host column above the
-     z-index 35 dark backdrop so the paper and controls stay bright and crisp. */
-  .fm-dashboard__panels:has(#resume-view:not([hidden])),
-  .fm-stage__col:has(#resume-view:not([hidden])),
-  #resume-picker:not([hidden]),
-  #resume-view:not([hidden]) {
-    position: relative;
-    z-index: 40;
+  /* Full-viewport flat Metro sheets on mobile/tablet so contact, résumé picker,
+     and résumé viewer never crowd columns or shift off-screen. */
+  body.fm-sheet-open {
+    overflow: hidden;
+  }
+  .fm-stage .fm-app-form {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--bg);
+    padding: calc(16px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    grid-template-rows: auto;
+    align-content: start;
+  }
+  .fm-stage .fm-app-form.fm-resume {
+    grid-template-rows: auto;
+    align-content: start;
+  }
+  .fm-stage .fm-app-form.fm-resume.is-expanded {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .fm-resume-view {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--bg);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .fm-resume-view.is-opening {
+    animation: fm-metro-app-open 320ms var(--ease-out) backwards;
+  }
+  .fm-resume-view.is-closing {
+    animation: fm-metro-app-close 220ms var(--ease-in-out) both;
+  }
+  .fm-resume-view__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .fm-resume-view__bar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fm-resume-view__dl {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: var(--text-xs);
+  }
+  .fm-resume-view__sheet {
+    grid-row: 2;
+    border: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    cursor: auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .fm-resume-view__sheet:active {
+    cursor: auto;
   }
 }
 @media (min-width: 1024px) {
+  .fm-resume-view__bar {
+    display: none;
+  }
+  .fm-resume-view {
     position: fixed;
     top: var(--area-inset-y);
     left: var(--fm-left-left, clamp(28px, 5vw, 48px));
@@ -2537,6 +2638,8 @@ body.fm-resume-backdrop::after {
   transform: scale(0.985);
 }
 .folio-piece:is(:nth-child(4n+1), :nth-child(4n)) { grid-column: span 3; }
+.folio-meta { display: contents; }
+.folio-tagline { display: none; }
 .folio-title { display: block; font-size: clamp(19px, 1.55vw, 26px); font-weight: 300; letter-spacing: -.03em; margin: 10px 0 2px; transition: color 150ms var(--ease-out); }
 .folio-title::after { content: ' ↗'; float: right; }
 .folio-piece:is(:hover,:focus-visible) .folio-title { color: var(--blue); }
@@ -2658,8 +2761,12 @@ body.fm-folio-detail-open { overflow: hidden; }
   .folio-notes { margin-top: 16px; }
 }
 @media (max-width: 680px) {
-  .folio-wall { display: flex; flex-direction: column; gap: 32px; }
-  .folio-art { height: 62vw; min-height: 200px; }
+  .folio-wall { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .folio-piece { background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+  .folio-art { height: clamp(164px, 44vw, 200px); min-height: 164px; }
+  .folio-meta { display: grid; gap: 4px; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+  .folio-title { margin: 0; font-size: 1.125rem; line-height: 1.2; }
+  .folio-tagline { display: block; color: color-mix(in srgb, var(--text) 76%, var(--muted)); font-size: var(--text-xs); line-height: 1.4; }
   .folio-detail { width: min(96vw, 1400px); padding: 0 16px 24px; }
   .folio-bar { gap: 0; }
   .folio-bar button { padding-inline: 10px; }
@@ -3766,6 +3873,407 @@ a.fm-pulse-card:active {
 }
 
 @media (max-width: 1023.98px) {
+  /* Mobile top bar stays chrome-free; theme lives in the WP7 App Bar menu. */
+  .fm-stage__utils {
+    display: none;
+  }
+  .home.fm-stage {
+    --stage-pad-l: max(20px, env(safe-area-inset-left, 0px));
+    --stage-pad-r: max(20px, env(safe-area-inset-right, 0px));
+    padding-left: var(--stage-pad-l);
+    padding-right: var(--stage-pad-r);
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .fm-stage__skyline:not([data-pano-idx]) {
+    padding-left: 0;
+    margin-left: 0;
+  }
+  /* Center Panorama content symmetrically on mobile/tablet instead of
+     inheriting desktop's offset left-lane measure. */
+  :is(.fm-stage--home, .fm-stage--lab, .fm-stage--personal) :is(.fm-stage__top, .fm-home-pivot, .fm-stage__main, .fm-stage__foot) {
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
+  }
+  :is(.fm-stage--home, .fm-stage--lab) .fm-intro__lead,
+  .fm-stage--home .fm-writing-empty__sub {
+    max-width: none;
+  }
+  /* Actions move exclusively into the WP7 bottom App Bar on mobile. */
+  .fm-stage--home .fm-intro__actions,
+  .fm-stage--writing .fm-intro__actions,
+  .fm-stage--selected .fm-intro__actions [data-fm-app-open="contact-form"],
+  .fm-stage__foot [data-fm-contact-link] {
+    display: none;
+  }
+  /* Keep touch swipes active even when dragging across tiles, links, or cards. */
+  .fm-stage--home .fm-stage__main,
+  .fm-stage--home .fm-stage__main :is(a, button),
+  .fm-stage--lab .fm-stage__main,
+  .fm-stage--lab .fm-stage__main :is(a, button),
+  .fm-stage--personal .fm-stage__main,
+  .fm-stage--personal .fm-stage__main :is(a, button),
+  .fm-stage--folio .folio-viewport,
+  .fm-stage--folio .folio-viewport :is(a, button) {
+    touch-action: pan-y;
+  }
+  /* Mobile Panorama skyline & Gallery Pivot: natively scrollable with visible
+     neighbor peek instead of negative transform clipping. */
+  .fm-stage__skyline[data-pano-idx],
+  .fm-pivot {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fm-stage__skyline[data-pano-idx]::-webkit-scrollbar,
+  .fm-pivot::-webkit-scrollbar {
+    display: none;
+  }
+  .fm-stage__skyline[data-pano-idx] > *,
+  .fm-pivot__item {
+    transform: scale(var(--press-scale, 1));
+  }
+  .fm-stage__title-hint {
+    --rest-op: 0.34;
+    opacity: var(--rest-op);
+  }
+  .fm-pivot__item {
+    opacity: 0.36;
+  }
+  /* Pure swipeable Home Pivot (activity | work | about) on mobile/tablet. */
+  .fm-home-pivot {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 22px;
+    margin-top: -8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fm-home-pivot::-webkit-scrollbar {
+    display: none;
+  }
+  .fm-home-pivot .fm-pivot__item {
+    font-size: clamp(1.35rem, 5.6vw, 1.75rem);
+    opacity: 0.34;
+    transform: none;
+  }
+  .fm-home-pivot .fm-pivot__item.is-active {
+    opacity: 1;
+    font-weight: 300;
+  }
+  .fm-stage--home .fm-stage__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+  }
+  .fm-stage--home .fm-stage__main.is-home-sliding {
+    position: relative;
+  }
+  .fm-stage--home .fm-stage__col.is-slide-neighbor {
+    display: flex !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    pointer-events: none;
+  }
+  .fm-stage--home .fm-stage__col-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .fm-stage--home[data-home-tab="activity"] .fm-stage__work,
+  .fm-stage--home[data-home-tab="activity"] .fm-stage__about,
+  .fm-stage--home[data-home-tab="work"] .fm-stage__activity,
+  .fm-stage--home[data-home-tab="work"] .fm-stage__about,
+  .fm-stage--home[data-home-tab="about"] .fm-stage__activity,
+  .fm-stage--home[data-home-tab="about"] .fm-stage__work {
+    display: none;
+  }
+  .fm-stage--home .fm-mosaic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fm-stage--home .fm-mosaic__lead {
+    grid-column: 1 / -1;
+    min-height: 10.5rem;
+  }
+  .fm-stage--home .fm-mosaic__sub {
+    min-height: 9rem;
+  }
+  /* WP7 Fixed Bottom Application Bar & slide-up overflow drawer. */
+  .fm-appbar-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    background: rgb(0 0 0 / 0.52);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 240ms var(--ease-in-out),
+      visibility 0s linear 240ms;
+  }
+  body.fm-appbar-open .fm-appbar-scrim {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      opacity 240ms var(--ease-out),
+      visibility 0s linear 0s;
+  }
+  .fm-spokes {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    touch-action: none;
+  }
+  .fm-spokes.is-receded {
+    opacity: 1;
+    transform: none;
+  }
+  .fm-appbar__grab {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    width: 28px;
+    height: 2px;
+    background: var(--line);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .fm-spokes__circle {
+    position: relative;
+    flex: 1 1 0;
+    max-width: 84px;
+    width: 36px;
+    height: 36px;
+    font-size: 1rem;
+    margin: 6px auto 20px;
+    border: 1.5px solid var(--text);
+    background: transparent;
+    color: var(--text);
+    transition:
+      transform 90ms var(--ease-out),
+      background-color 90ms var(--ease-out),
+      color 90ms var(--ease-out),
+      opacity 90ms var(--ease-out);
+  }
+  .fm-spokes__circle::after {
+    content: "back";
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6875rem;
+    line-height: 1;
+    color: var(--muted);
+    white-space: nowrap;
+    font-weight: 400;
+    transition: color 90ms var(--ease-out);
+  }
+  .fm-spokes__circle:not([aria-disabled="true"]):is(:active, .is-pressed) {
+    background: var(--text);
+    color: var(--surface);
+    border-color: var(--text);
+    opacity: 1;
+    transform: scale(0.88);
+  }
+  .fm-spokes__circle:not([aria-disabled="true"]):is(:active, .is-pressed)::after {
+    color: var(--text);
+  }
+  .fm-appbar__btn {
+    flex: 1 1 0;
+    max-width: 84px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    min-width: 56px;
+    padding: 6px 4px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition:
+      background-color 90ms var(--ease-out),
+      opacity 120ms var(--ease-out),
+      transform 90ms var(--ease-out);
+  }
+  .fm-appbar__circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1.5px solid var(--text);
+    background: transparent;
+    color: var(--text);
+    opacity: 0.78;
+    transition:
+      transform 90ms var(--ease-out),
+      background-color 90ms var(--ease-out),
+      color 90ms var(--ease-out),
+      opacity 90ms var(--ease-out);
+  }
+  .fm-appbar__btn:is(:active, .is-pressed) .fm-appbar__circle {
+    background: var(--text);
+    color: var(--surface);
+    border-color: var(--text);
+    opacity: 1;
+    transform: scale(0.88);
+  }
+  .fm-appbar__btn:is(:active, .is-pressed) .fm-appbar__caption {
+    color: var(--text);
+  }
+  .fm-appbar__circle svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
+  .fm-appbar__dots-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    line-height: 1;
+    opacity: 0.85;
+    transition:
+      transform 90ms var(--ease-out),
+      opacity 90ms var(--ease-out);
+  }
+  .fm-appbar__dots:is(:active, .is-pressed) {
+    background: var(--tile);
+  }
+  .fm-appbar__dots:is(:active, .is-pressed) .fm-appbar__dots-glyph {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+  .fm-spokes.is-appbar-open .fm-appbar__dots .fm-appbar__dots-glyph,
+  .fm-spokes.is-appbar-open .fm-appbar__dots .fm-appbar__caption {
+    color: var(--text);
+    opacity: 1;
+  }
+  .fm-appbar__caption {
+    font-size: 0.6875rem;
+    line-height: 1;
+    color: var(--muted);
+    text-transform: lowercase;
+    white-space: nowrap;
+    transition: color 90ms var(--ease-out);
+  }
+  .fm-spokes__links {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 8px 0;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, 18px, 0);
+    transition:
+      transform 220ms var(--ease-in-out),
+      opacity 180ms var(--ease-in-out),
+      visibility 0s linear 220ms;
+  }
+  .fm-spokes.is-appbar-open .fm-spokes__links {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0);
+    transition:
+      transform 280ms var(--ease-out),
+      opacity 220ms var(--ease-out),
+      visibility 0s linear 0s;
+  }
+  .fm-spokes__link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 0 24px;
+    font-size: 1.125rem;
+    font-weight: 300;
+    --rest-op: 0.62;
+    opacity: var(--rest-op);
+    transition:
+      background-color 90ms var(--ease-out),
+      transform 100ms var(--ease-out),
+      opacity 100ms var(--ease-out);
+  }
+  .fm-spokes__link:is(:active, .is-pressed) {
+    background: var(--tile);
+    opacity: 1;
+    transform: translate3d(4px, 0, 0);
+  }
+  .fm-spokes__link[aria-current="page"] {
+    --rest-op: 1;
+    font-weight: 400;
+  }
+  .fm-spokes__link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    background: var(--text);
+  }
+  .fm-appbar__theme {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    margin-top: 6px;
+    padding: 12px 24px 10px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    text-transform: lowercase;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 90ms var(--ease-out),
+      transform 100ms var(--ease-out),
+      opacity 100ms var(--ease-out);
+  }
+  .fm-appbar__theme:is(:active, .is-pressed) {
+    background: var(--tile);
+    opacity: 1;
+    transform: translate3d(4px, 0, 0);
+  }
   .fm-stage--personal.is-gallery-open .fm-personal-aside {
     display: none;
   }
@@ -3808,6 +4316,12 @@ a.fm-pulse-card:active {
   .fm-stage__main {
     grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
     gap: 28px 32px;
+  }
+  .fm-stage__main--home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fm-stage--home .fm-stage__main {
+    grid-template-columns: minmax(0, 1fr);
   }
   .fm-stage__activity,
   .fm-spokes {
@@ -3856,6 +4370,11 @@ a.fm-pulse-card:active {
    locking all four vertical zones to one shared top and bottom rail when tall
    enough (>=42.5em) and unlocking vertical flow at extreme zoom/short height. */
 @media (min-width: 1024px) {
+  .fm-appbar-only,
+  .fm-home-pivot,
+  .fm-appbar-scrim {
+    display: none !important;
+  }
   .home.fm-stage {
     --stage-pad-l: clamp(32px, 5.8vw, 120px);
     --stage-pad-r: clamp(24px, 4.6vw, 96px);

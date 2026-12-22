@@ -18,20 +18,27 @@
   const meta = document.querySelector('meta[name="theme-color"]');
   let mountedHost = null;
 
+  const syncButton = (btn, theme) => {
+    const valid = ORDER.includes(theme) ? theme : "system";
+    const next = ORDER[(ORDER.indexOf(valid) + 1) % ORDER.length];
+    const prefix = btn.dataset.fmThemePrefix || "";
+    btn.dataset.mode = valid;
+    btn.setAttribute("aria-label", `Colour theme: ${LABELS[valid]}. Switch to ${LABELS[next]}.`);
+    btn.title = `Theme: ${LABELS[valid]} (click for ${LABELS[next]})`;
+    const iconEl = btn.querySelector("[data-fm-theme-icon]");
+    const labelEl = btn.querySelector("[data-fm-theme-label]");
+    if (iconEl) iconEl.innerHTML = ICONS[valid];
+    if (labelEl) labelEl.textContent = prefix ? `${prefix}${LABELS[valid]}` : LABELS[valid];
+  };
+
+  const syncButtons = (theme = root.dataset.theme || "system") => {
+    document.querySelectorAll("[data-fm-theme-toggle]").forEach((btn) => syncButton(btn, theme));
+  };
+
   const apply = (theme) => {
     const valid = ORDER.includes(theme) ? theme : "system";
     root.dataset.theme = valid;
-    const btn = mountedHost?.querySelector("[data-fm-theme-toggle]");
-    if (btn) {
-      const next = ORDER[(ORDER.indexOf(valid) + 1) % ORDER.length];
-      btn.dataset.mode = valid;
-      btn.setAttribute("aria-label", `Colour theme: ${LABELS[valid]}. Switch to ${LABELS[next]}.`);
-      btn.title = `Theme: ${LABELS[valid]} (click for ${LABELS[next]})`;
-      const iconEl = btn.querySelector("[data-fm-theme-icon]");
-      const labelEl = btn.querySelector("[data-fm-theme-label]");
-      if (iconEl) iconEl.innerHTML = ICONS[valid];
-      if (labelEl) labelEl.textContent = LABELS[valid];
-    }
+    syncButtons(valid);
     if (meta) meta.content = valid === "dark" || (valid === "system" && prefersDark.matches) ? "#0a0a0c" : "#f7f7f8";
   };
 
@@ -49,10 +56,23 @@
     transitionApply(theme);
   };
 
+  const cycle = () => {
+    const cur = ORDER.includes(root.dataset.theme) ? root.dataset.theme : "system";
+    const next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
+    sync(next);
+  };
+
   const mount = () => {
     const host = document.querySelector("[data-fm-theme-host]");
-    if (!host) { mountedHost = null; return; }
-    if (host === mountedHost && host.isConnected) return;
+    if (!host) {
+      mountedHost = null;
+      syncButtons(root.dataset.theme || "system");
+      return;
+    }
+    if (host === mountedHost && host.isConnected) {
+      syncButtons(root.dataset.theme || "system");
+      return;
+    }
     mountedHost = host;
     host.innerHTML = `
       <button class="theme-toggle" type="button" data-fm-theme-toggle>
@@ -60,14 +80,14 @@
         <span class="theme-toggle__label" data-fm-theme-label></span>
       </button>
     `;
-    const btn = host.querySelector("[data-fm-theme-toggle]");
-    btn.addEventListener("click", () => {
-      const cur = ORDER.includes(root.dataset.theme) ? root.dataset.theme : "system";
-      const next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
-      sync(next);
-    });
     apply(root.dataset.theme || "system");
   };
+
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest?.("[data-fm-theme-toggle]");
+    if (!btn) return;
+    cycle();
+  });
 
   prefersDark.addEventListener?.("change", () => { if (root.dataset.theme === "system") transitionApply("system"); });
   mount();
@@ -77,6 +97,8 @@
   window.FmTheme = {
     set: (theme) => { if (ORDER.includes(theme)) sync(theme); },
     get: () => root.dataset.theme || "system",
+    cycle,
+    syncButtons,
     mount,
   };
 })();

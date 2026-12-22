@@ -96,10 +96,27 @@
   };
 
   // Align the non-looping Panorama skyline so the active <h1> sits flush at
-  // --stage-pad-l while the previous heading peeks into the left margin by --pano-peek.
+  // --stage-pad-l on desktop while the previous heading peeks into the left margin.
+  // On mobile (<1024px), keep the skyline natively scrollable with a generous
+  // left peek of the previous title so users can perceive and tap back cleanly.
+  const computeMobileSkyScroll = (sky) => {
+    const title = sky.querySelector(".fm-stage__title");
+    if (!title) return 0;
+    const maxScroll = Math.max(0, sky.scrollWidth - sky.clientWidth);
+    if (maxScroll === 0 || title === sky.firstElementChild) return 0;
+    const peekPad = 76;
+    return Math.max(0, Math.min(maxScroll, Math.round(title.offsetLeft - peekPad)));
+  };
+
   const syncPanoramaSkyline = (stage) => {
     const sky = stage?.querySelector(".fm-stage__skyline[data-pano-idx]");
     if (!sky) return 0;
+    if (!desktopStage.matches) {
+      sky.style.removeProperty("--sky-shift");
+      const target = computeMobileSkyScroll(sky);
+      sky.scrollLeft = target;
+      return 0;
+    }
     const title = sky.querySelector(".fm-stage__title");
     const first = sky.firstElementChild;
     if (!title || !first) return 0;
@@ -253,7 +270,12 @@
     const btn = document.querySelector("[data-fm-back]");
     if (!btn) return;
     const isHome = PAGE_NAME(window.location.href) === "index.html";
+    const homeStage = document.querySelector(".fm-stage--home");
+    const hasHomeSubTab = Boolean(compactTurn.matches && homeStage && homeStage.dataset.homeTab && homeStage.dataset.homeTab !== "activity");
+    const hasAppBarOpen = Boolean(document.querySelector(".fm-spokes.is-appbar-open"));
     const hasSubView =
+      hasAppBarOpen ||
+      hasHomeSubTab ||
       Boolean(window.FmShowcase?.isFiltered?.()) ||
       Boolean(document.querySelector(".fm-stage--personal.is-gallery-open"));
     const canGoBack = historyIdx > 0 || hasSubView || !isHome;
@@ -522,6 +544,10 @@
     if (sky) skyItems.push(...sky.children);
 
     const contentBands = [];
+    if (compactTurn.matches) {
+      const homePivot = stage.querySelector(".fm-home-pivot");
+      if (homePivot) contentBands.push(homePivot);
+    }
     const main = stage.querySelector(".fm-stage__main");
     if (main) {
       for (const child of main.children) {
@@ -539,7 +565,7 @@
     }
 
     const rail = stage.querySelector(".fm-spokes");
-    const spokeItems = rail
+    const spokeItems = rail && !compactTurn.matches
       ? [...rail.querySelectorAll(".fm-spokes__circle, .fm-spokes__link")]
       : [];
 
@@ -556,7 +582,9 @@
     // Batch all layout & computed-style reads BEFORE mutating classes/styles.
     const fitsViewport = stage.offsetHeight <= window.innerHeight + 1;
     const { skyItems, contentBands, spokeItems } = collectTurnTargets(stage);
-    const skyShiftRaw = parseFloat(stage.querySelector(".fm-stage__skyline[data-pano-idx]")?.style.getPropertyValue("--sky-shift")) || 0;
+    const skyShiftRaw = desktopStage.matches
+      ? (parseFloat(stage.querySelector(".fm-stage__skyline[data-pano-idx]")?.style.getPropertyValue("--sky-shift")) || 0)
+      : 0;
     const peekNode = stage.querySelector(":scope > .fm-pano-peek");
     const rail = stage.querySelector(".fm-spokes");
     const skyOps = skyItems.map((el) => {
@@ -754,11 +782,10 @@
   const runPanorama = (oldPage, newMain, { fromIdx, toIdx, steps }, peekEl, peekPromise, spokeTransition, gen, preGeoms = {}) => {
     const sign = steps > 0 ? 1 : -1;
     const count = Math.abs(steps); // 1 or 2
-    const DURATION = count === 2 ? 560 : 480;
+    const isDesktop = desktopStage.matches;
+    const DURATION = isDesktop ? (count === 2 ? 560 : 480) : 420;
 
-    if (newMain.offsetHeight <= window.innerHeight + 1) {
-      root.classList.add("is-turning");
-    }
+    root.classList.add("is-turning");
 
     // Hide duplicate persistent frame chrome & old peek on oldPage; newMain owns
     // the stationary top bar, spoke rail, footer, and live skyline.
@@ -784,8 +811,12 @@
 
     let spokesPin = null;
     let restoreBodyClip = null;
-    const oldStride = oldGeom ? oldGeom.stride : Math.round(window.innerWidth * 0.88);
-    const newStride = newGeom ? newGeom.stride : oldStride;
+    const oldStride = isDesktop
+      ? (oldGeom ? oldGeom.stride : Math.round(window.innerWidth * 0.88))
+      : Math.round(window.innerWidth);
+    const newStride = isDesktop
+      ? (newGeom ? newGeom.stride : oldStride)
+      : Math.round(window.innerWidth);
     const midEntry = panoSnapCache.get("lab.html");
     const midStride = (midEntry?.laneWidth && newGeom)
       ? Math.round(midEntry.laneWidth + newGeom.padLeft - newGeom.panoPeek)
@@ -830,7 +861,36 @@
       const first = skyChildren[0];
       const fromChild = skyChildren[fromIdx];
       const toChild = skyChildren[toIdx];
-      if (first && fromChild && toChild) {
+      if (!desktopStage.matches && fromChild && toChild) {
+        newSky.style.removeProperty("--sky-shift");
+        const maxScroll = Math.max(0, newSky.scrollWidth - newSky.clientWidth);
+        const oldScroll = fromChild === first ? 0 : Math.max(0, Math.min(maxScroll, Math.round(fromChild.offsetLeft - 76)));
+        const newScroll = toChild === first ? 0 : Math.max(0, Math.min(maxScroll, Math.round(toChild.offsetLeft - 76)));
+        newSky.scrollLeft = newScroll;
+        const deltaScroll = newScroll - oldScroll;
+        skyChildren.forEach((child, idx) => {
+          if (deltaScroll !== 0) {
+            activeAnims.push(child.animate(
+              [
+                { transform: `translate3d(${deltaScroll}px, 0, 0)` },
+                { transform: "translate3d(0, 0, 0)" },
+              ],
+              { duration: DURATION, easing: EASE_OUT },
+            ));
+          }
+          if (idx === fromIdx) {
+            activeAnims.push(child.animate(
+              [{ opacity: 1 }, { opacity: 0.34 }],
+              { duration: Math.round(DURATION * 0.85), easing: EASE_OUT },
+            ));
+          } else if (idx === toIdx) {
+            activeAnims.push(child.animate(
+              [{ opacity: 0.34 }, { opacity: 1 }],
+              { duration: Math.round(DURATION * 0.85), easing: EASE_OUT },
+            ));
+          }
+        });
+      } else if (first && fromChild && toChild) {
         const shiftFrom = -(fromChild.offsetLeft - first.offsetLeft);
         const shiftTo = -(toChild.offsetLeft - first.offsetLeft);
         newSky.style.setProperty("--sky-shift", `${shiftTo}px`);
@@ -861,9 +921,34 @@
     // 3. Layer 1: Solid non-fading persistent content canvases (1.0x)
     const oldCols = oldBody ? [...oldBody.children].filter((c) => !c.classList.contains("fm-spokes")) : [];
     const newCols = newBody ? [...newBody.children].filter((c) => !c.classList.contains("fm-spokes")) : [];
-    const isDesktop = desktopStage.matches;
+    if (!isDesktop) {
+      const oldHomePivot = oldPage.querySelector(".fm-home-pivot");
+      if (oldHomePivot) oldCols.unshift(oldHomePivot);
+      const newHomePivot = newMain.querySelector(".fm-home-pivot");
+      if (newHomePivot) newCols.unshift(newHomePivot);
+    }
 
-    if (steps === 1) {
+    if (!isDesktop) {
+      const mobileDist = sign * oldStride;
+      oldCols.forEach((col) => {
+        activeAnims.push(col.animate(
+          [
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            { opacity: 1, transform: `translate3d(${-mobileDist}px, 0, 0)` },
+          ],
+          { duration: DURATION, easing: EASE_OUT, fill: "forwards" },
+        ));
+      });
+      newCols.forEach((col) => {
+        activeAnims.push(col.animate(
+          [
+            { opacity: 1, transform: `translate3d(${mobileDist}px, 0, 0)` },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+          ],
+          { duration: DURATION, easing: EASE_OUT },
+        ));
+      });
+    } else if (steps === 1) {
       // oldPage lands with its real rightmost painted pixel at exact x = +panoPeek.
       oldCols.forEach((col) => {
         activeAnims.push(col.animate(
@@ -967,9 +1052,9 @@
       });
     }
 
-    // On a 2-step jump (0 <-> 2), sweep the intermediate pane 1 (lab.html) across
+    // On a 2-step jump (0 <-> 2) on desktop, sweep the intermediate pane 1 (lab.html) across
     // the camera lens too so all 3 worlds behave as one connected physical sheet!
-    if (count === 2 && newGeom && midEntry?.clone) {
+    if (isDesktop && count === 2 && newGeom && midEntry?.clone) {
       const midHost = document.createElement("div");
       midHost.className = "fm-pano-mid";
       midHost.setAttribute("aria-hidden", "true");
@@ -1082,6 +1167,7 @@
     }
 
     const gen = ++navGen;
+    setAppBarOpen(false);
     window.FmCards?.reset?.();
 
     // Capture fresh snapshot of the current Panorama stage (including hydrated
@@ -1222,6 +1308,9 @@
     window.FmShowcase?.mount?.();
     window.FmPersonal?.mount?.();
     window.FmReveal?.attachAll?.(".fm-tile:not(.fm-resume__item), .fm-sel-card", newMain, { surface: true });
+    mountMobileAppBar(newMain);
+    mountHomePivot(newMain);
+    mountPanoramaSwipe(newMain);
     syncPanoramaSkyline(newMain);
     const newGeom = recordStageSnapshot(toName, newMain);
     syncBackButton();
@@ -1247,10 +1336,524 @@
     try { history.replaceState({ fm: true, idx: historyIdx }, "", window.location.href); } catch { /* ignore */ }
   }
 
+  const APPBAR_ICONS = {
+    mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="0" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/><path d="M14 3v5h5M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  };
+
+  let appbarScrim = null;
+  let appbarPeeked = false;
+  const ensureAppBarScrim = () => {
+    if (appbarScrim && appbarScrim.isConnected) return appbarScrim;
+    appbarScrim = document.querySelector("[data-fm-appbar-scrim]");
+    if (!appbarScrim) {
+      appbarScrim = document.createElement("div");
+      appbarScrim.className = "fm-appbar-scrim";
+      appbarScrim.setAttribute("data-fm-appbar-scrim", "");
+      appbarScrim.setAttribute("aria-hidden", "true");
+      document.body.append(appbarScrim);
+    }
+    if (appbarScrim.dataset.wired !== "1") {
+      appbarScrim.dataset.wired = "1";
+      appbarScrim.addEventListener("click", () => setAppBarOpen(false));
+    }
+    return appbarScrim;
+  };
+
+  const setAppBarOpen = (isOpen) => {
+    const spokes = document.querySelector(".home:not(.fm-camera-out) .fm-spokes");
+    const open = Boolean(isOpen && spokes && compactTurn.matches);
+    document.body.classList.toggle("fm-appbar-open", open);
+    if (spokes) {
+      spokes.classList.toggle("is-appbar-open", open);
+      const toggle = spokes.querySelector("[data-fm-appbar-toggle]");
+      const label = spokes.querySelector("[data-fm-appbar-dots-label]");
+      if (toggle) toggle.setAttribute("aria-expanded", String(open));
+      if (label) label.textContent = open ? "close" : "pages";
+    }
+    syncBackButton();
+  };
+
+  const scheduleAppBarPeek = (spokes) => {
+    if (appbarPeeked || !compactTurn.matches || reduceMotion.matches || !spokes) return;
+    try {
+      if (sessionStorage.getItem("fm-appbar-peeked")) { appbarPeeked = true; return; }
+      sessionStorage.setItem("fm-appbar-peeked", "1");
+    } catch { /* ignore */ }
+    appbarPeeked = true;
+    window.setTimeout(() => {
+      if (!spokes.isConnected || !compactTurn.matches || spokes.classList.contains("is-appbar-open")) return;
+      try {
+        spokes.animate(
+          [
+            { transform: "translate3d(0, 0, 0)" },
+            { transform: "translate3d(0, -10px, 0)", offset: 0.42 },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          { duration: 560, easing: EASE_OUT },
+        );
+        const dots = spokes.querySelector("[data-fm-appbar-toggle]");
+        dots?.animate(
+          [
+            { opacity: 0.72 },
+            { opacity: 1, offset: 0.4 },
+            { opacity: 0.72 },
+          ],
+          { duration: 560, easing: EASE_OUT },
+        );
+      } catch { /* ignore */ }
+    }, 650);
+  };
+
+  const mountMobileAppBar = (stage, { allowPeek = false } = {}) => {
+    if (!stage) return;
+    const spokes = stage.querySelector(".fm-spokes");
+    if (!spokes) return;
+    ensureAppBarScrim();
+    if (spokes.dataset.fmAppbar === "1") return;
+    spokes.dataset.fmAppbar = "1";
+
+    const grab = document.createElement("span");
+    grab.className = "fm-appbar__grab fm-appbar-only";
+    grab.setAttribute("aria-hidden", "true");
+    spokes.prepend(grab);
+
+    const linksNav = spokes.querySelector(".fm-spokes__links");
+    const makeActionBtn = ({ icon, caption, label, attrs }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "fm-appbar__btn fm-appbar-only";
+      btn.setAttribute("aria-label", label);
+      for (const [k, v] of Object.entries(attrs || {})) btn.setAttribute(k, v);
+      btn.innerHTML = `<span class="fm-appbar__circle" aria-hidden="true">${icon}</span><span class="fm-appbar__caption">${caption}</span>`;
+      return btn;
+    };
+
+    const actions = [];
+    if (stage.querySelector("[data-fm-contact-host]")) {
+      actions.push(makeActionBtn({
+        icon: APPBAR_ICONS.mail,
+        caption: "message",
+        label: "Send a message",
+        attrs: { "data-fm-app-open": "contact-form", "aria-expanded": "false", "aria-controls": "contact-form" },
+      }));
+    }
+    if (stage.querySelector("[data-fm-resume-host]")) {
+      actions.push(makeActionBtn({
+        icon: APPBAR_ICONS.doc,
+        caption: "résumé",
+        label: "Open résumé",
+        attrs: { "data-fm-resume-open": "", "aria-expanded": "false", "aria-controls": "resume-picker" },
+      }));
+    }
+
+    const dotsBtn = document.createElement("button");
+    dotsBtn.type = "button";
+    dotsBtn.className = "fm-appbar__btn fm-appbar__dots fm-appbar-only";
+    dotsBtn.setAttribute("data-fm-appbar-toggle", "");
+    dotsBtn.setAttribute("aria-expanded", "false");
+    dotsBtn.setAttribute("aria-label", "Open pages and theme menu");
+    dotsBtn.innerHTML = '<span class="fm-appbar__dots-glyph" aria-hidden="true">•••</span><span class="fm-appbar__caption" data-fm-appbar-dots-label>pages</span>';
+    dotsBtn.addEventListener("click", () => {
+      setAppBarOpen(!spokes.classList.contains("is-appbar-open"));
+    });
+
+    spokes.append(...actions, dotsBtn);
+
+    if (linksNav && !linksNav.querySelector("[data-fm-theme-toggle]")) {
+      const themeBtn = document.createElement("button");
+      themeBtn.type = "button";
+      themeBtn.className = "fm-appbar__theme fm-appbar-only";
+      themeBtn.setAttribute("data-fm-theme-toggle", "");
+      themeBtn.setAttribute("data-fm-theme-prefix", "theme · ");
+      themeBtn.innerHTML = '<span class="theme-toggle__icon" data-fm-theme-icon aria-hidden="true"></span><span class="theme-toggle__label" data-fm-theme-label>theme</span>';
+      linksNav.append(themeBtn);
+      window.FmTheme?.syncButtons?.();
+    }
+
+    // Tactile WP7 press hold so even quick taps display the solid inversion/wash.
+    let pressTimer = 0;
+    let pressedEl = null;
+    const clearPressed = () => {
+      if (pressTimer) { window.clearTimeout(pressTimer); pressTimer = 0; }
+      if (pressedEl) { pressedEl.classList.remove("is-pressed"); pressedEl = null; }
+    };
+    const PRESS_SEL = '.fm-spokes__circle:not([aria-disabled="true"]), .fm-appbar__btn, .fm-spokes__link, .fm-appbar__theme';
+    let pressedAt = 0;
+    const releasePressed = () => {
+      if (!pressedEl) return;
+      const elapsed = performance.now() - pressedAt;
+      const remain = Math.max(0, 130 - elapsed);
+      const target = pressedEl;
+      if (pressTimer) window.clearTimeout(pressTimer);
+      pressTimer = window.setTimeout(() => {
+        pressTimer = 0;
+        target.classList.remove("is-pressed");
+        if (pressedEl === target) pressedEl = null;
+      }, remain);
+    };
+    spokes.addEventListener("pointerdown", (event) => {
+      if (!compactTurn.matches || !event.isPrimary) return;
+      const hit = event.target.closest?.(PRESS_SEL);
+      if (!hit) return;
+      clearPressed();
+      pressedEl = hit;
+      pressedAt = performance.now();
+      hit.classList.add("is-pressed");
+    }, { passive: true });
+    spokes.addEventListener("pointerup", releasePressed, { passive: true });
+    spokes.addEventListener("pointercancel", releasePressed, { passive: true });
+    spokes.addEventListener("pointerleave", releasePressed, { passive: true });
+
+    // Touch swipe up/down on the App Bar opens or dismisses the drawer.
+    let barDrag = null;
+    let suppressBarClickUntil = 0;
+    spokes.addEventListener("pointerdown", (event) => {
+      if (!compactTurn.matches || event.pointerType === "mouse" || !event.isPrimary) return;
+      if (event.target.closest(".fm-spokes__links")) return;
+      barDrag = { y: event.clientY };
+    }, { passive: true });
+    spokes.addEventListener("pointerup", (event) => {
+      if (!barDrag) return;
+      const dy = event.clientY - barDrag.y;
+      barDrag = null;
+      if (Math.abs(dy) > 16) suppressBarClickUntil = performance.now() + 260;
+      if (dy < -24) setAppBarOpen(true);
+      else if (dy > 24) setAppBarOpen(false);
+    }, { passive: true });
+    spokes.addEventListener("pointercancel", () => { barDrag = null; }, { passive: true });
+    spokes.addEventListener("click", (event) => {
+      if (performance.now() < suppressBarClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+
+    if (allowPeek) scheduleAppBarPeek(spokes);
+  };
+
+  const HOME_TABS = ["activity", "work", "about"];
+  const HOME_COL_SELECTORS = {
+    activity: ".fm-stage__activity",
+    work: ".fm-stage__work",
+    about: ".fm-stage__about",
+  };
+
+  let homeSlideCleanup = null;
+  const cleanupHomeSlide = () => {
+    if (homeSlideCleanup) {
+      const fn = homeSlideCleanup;
+      homeSlideCleanup = null;
+      try { fn(); } catch { /* ignore */ }
+    }
+  };
+
+  const switchHomeTab = (stage, nextTab, { animate = true, fromDrag = null } = {}) => {
+    if (!stage || !HOME_TABS.includes(nextTab)) return;
+    cleanupHomeSlide();
+    const prevTab = HOME_TABS.includes(stage.dataset.homeTab) ? stage.dataset.homeTab : "activity";
+    if (prevTab === nextTab) return;
+    const main = stage.querySelector(".fm-stage__main");
+    const outgoing = stage.querySelector(HOME_COL_SELECTORS[prevTab]);
+    const incoming = stage.querySelector(HOME_COL_SELECTORS[nextTab]);
+    const dir = HOME_TABS.indexOf(nextTab) > HOME_TABS.indexOf(prevTab) ? 1 : -1;
+
+    stage.dataset.homeTab = nextTab;
+    stage.querySelectorAll("[data-fm-home-tab]").forEach((btn) => {
+      const cur = btn.dataset.fmHomeTab === nextTab;
+      btn.classList.toggle("is-active", cur);
+      btn.setAttribute("aria-pressed", String(cur));
+    });
+
+    if (compactTurn.matches && animate && !reduceMotion.matches && main && outgoing && incoming) {
+      const stride = Math.round((main.clientWidth || window.innerWidth) + 24);
+      const outStart = fromDrag ? fromDrag.outX : 0;
+      const inStart = fromDrag ? fromDrag.inX : dir * stride;
+      const outEnd = -dir * stride;
+      main.classList.add("is-home-sliding");
+      outgoing.classList.add("is-slide-neighbor");
+      outgoing.getAnimations().forEach((a) => a.cancel());
+      incoming.getAnimations().forEach((a) => a.cancel());
+      outgoing.style.transform = "";
+      incoming.style.transform = "";
+      const aOut = outgoing.animate(
+        [
+          { transform: `translate3d(${outStart}px, 0, 0)` },
+          { transform: `translate3d(${outEnd}px, 0, 0)` },
+        ],
+        { duration: 300, easing: EASE_OUT, fill: "forwards" },
+      );
+      const aIn = incoming.animate(
+        [
+          { transform: `translate3d(${inStart}px, 0, 0)` },
+          { transform: "translate3d(0, 0, 0)" },
+        ],
+        { duration: 300, easing: EASE_OUT },
+      );
+      const finish = () => {
+        aOut.cancel();
+        aIn.cancel();
+        outgoing.classList.remove("is-slide-neighbor");
+        main.classList.remove("is-home-sliding");
+        outgoing.style.transform = "";
+        incoming.style.transform = "";
+        homeSlideCleanup = null;
+      };
+      homeSlideCleanup = finish;
+      aIn.onfinish = () => { if (homeSlideCleanup === finish) finish(); };
+      aIn.oncancel = () => { if (homeSlideCleanup === finish) finish(); };
+    }
+    if (nextTab === "activity") {
+      requestAnimationFrame(() => window.FmDashboard?.relayout?.());
+    }
+    syncBackButton();
+  };
+
+  const mountHomePivot = (stage) => {
+    if (!stage || !stage.classList.contains("fm-stage--home")) return;
+    const pivot = stage.querySelector("[data-fm-home-pivot]");
+    const main = stage.querySelector(".fm-stage__main");
+    if (!pivot || pivot.dataset.wired === "1") return;
+    pivot.dataset.wired = "1";
+    if (!HOME_TABS.includes(stage.dataset.homeTab)) stage.dataset.homeTab = "activity";
+
+    pivot.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-fm-home-tab]");
+      if (!btn) return;
+      switchHomeTab(stage, btn.dataset.fmHomeTab, { animate: true });
+    });
+
+    if (!main) return;
+    let drag = null;
+    let suppressClickUntil = 0;
+    main.addEventListener("click", (event) => {
+      if (performance.now() < suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+    main.addEventListener("pointerdown", (event) => {
+      if (!compactTurn.matches || event.pointerType === "mouse" || !event.isPrimary) return;
+      if (event.target.closest("input, select, textarea, .fm-spokes, .fm-app-form")) return;
+      cleanupHomeSlide();
+      const curTab = HOME_TABS.includes(stage.dataset.homeTab) ? stage.dataset.homeTab : "activity";
+      const activeCol = stage.querySelector(HOME_COL_SELECTORS[curTab]);
+      if (!activeCol) return;
+      drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        t: performance.now(),
+        locked: false,
+        aborted: false,
+        curTab,
+        activeCol,
+        neighborCol: null,
+        neighborDir: 0,
+        stride: Math.round((main.clientWidth || window.innerWidth) + 24),
+        dx: 0,
+        dampedDx: 0,
+      };
+    }, { passive: true });
+    main.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id || drag.aborted) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.locked) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag.aborted = true; return; }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          drag.locked = true;
+        } else {
+          return;
+        }
+      }
+      drag.dx = dx;
+      const idx = HOME_TABS.indexOf(drag.curTab);
+      const wantDir = dx < 0 ? 1 : -1;
+      const nextTab = HOME_TABS[idx + wantDir];
+      const nextCol = nextTab ? stage.querySelector(HOME_COL_SELECTORS[nextTab]) : null;
+      if (nextCol !== drag.neighborCol) {
+        if (drag.neighborCol) {
+          drag.neighborCol.classList.remove("is-slide-neighbor");
+          drag.neighborCol.style.transform = "";
+        }
+        drag.neighborCol = nextCol;
+        drag.neighborDir = nextCol ? wantDir : 0;
+        if (nextCol) {
+          main.classList.add("is-home-sliding");
+          nextCol.classList.add("is-slide-neighbor");
+        } else {
+          main.classList.remove("is-home-sliding");
+        }
+      }
+      const atEdge = !nextCol;
+      const dampedDx = Math.round(dx * (atEdge ? 0.22 : 1));
+      drag.dampedDx = dampedDx;
+      drag.activeCol.style.transform = `translate3d(${dampedDx}px, 0, 0)`;
+      if (drag.neighborCol) {
+        drag.neighborCol.style.transform = `translate3d(${dampedDx + drag.neighborDir * drag.stride}px, 0, 0)`;
+      }
+    }, { passive: true });
+    const endDrag = (event) => {
+      if (!drag || (event && event.pointerId !== drag.id)) return;
+      const d = drag;
+      drag = null;
+      if (!d.locked) return;
+      suppressClickUntil = performance.now() + 260;
+      const dt = Math.max(1, performance.now() - d.t);
+      const vx = d.dx / dt;
+      const idx = HOME_TABS.indexOf(d.curTab);
+      const commitDist = Math.min(64, d.stride * 0.18);
+      const liveOut = d.dampedDx;
+      const liveIn = d.dampedDx + d.neighborDir * d.stride;
+      if (d.dx < -commitDist || vx < -0.3) {
+        if (idx < HOME_TABS.length - 1) {
+          if (d.neighborCol) {
+            d.neighborCol.classList.remove("is-slide-neighbor");
+            d.neighborCol.style.transform = "";
+          }
+          main.classList.remove("is-home-sliding");
+          d.activeCol.style.transform = "";
+          switchHomeTab(stage, HOME_TABS[idx + 1], { animate: true, fromDrag: { outX: liveOut, inX: liveIn } });
+          return;
+        }
+        d.activeCol.style.transform = "";
+        main.classList.remove("is-home-sliding");
+        navigate("lab.html", { push: true, direction: "forward" });
+        return;
+      }
+      if ((d.dx > commitDist || vx > 0.3) && idx > 0) {
+        if (d.neighborCol) {
+          d.neighborCol.classList.remove("is-slide-neighbor");
+          d.neighborCol.style.transform = "";
+        }
+        main.classList.remove("is-home-sliding");
+        d.activeCol.style.transform = "";
+        switchHomeTab(stage, HOME_TABS[idx - 1], { animate: true, fromDrag: { outX: liveOut, inX: liveIn } });
+        return;
+      }
+      // Spring back cleanly without leaving any resting transforms.
+      d.activeCol.style.transform = "";
+      if (d.neighborCol) d.neighborCol.style.transform = "";
+      if (!reduceMotion.matches) {
+        const aOut = d.activeCol.animate(
+          [{ transform: `translate3d(${liveOut}px, 0, 0)` }, { transform: "translate3d(0, 0, 0)" }],
+          { duration: 220, easing: EASE_OUT },
+        );
+        const nb = d.neighborCol;
+        const aIn = nb ? nb.animate(
+          [{ transform: `translate3d(${liveIn}px, 0, 0)` }, { transform: `translate3d(${d.neighborDir * d.stride}px, 0, 0)` }],
+          { duration: 220, easing: EASE_OUT },
+        ) : null;
+        const done = () => {
+          aOut.cancel();
+          aIn?.cancel();
+          nb?.classList.remove("is-slide-neighbor");
+          main.classList.remove("is-home-sliding");
+          if (homeSlideCleanup === done) homeSlideCleanup = null;
+        };
+        homeSlideCleanup = done;
+        aOut.onfinish = () => { if (homeSlideCleanup === done) done(); };
+        aOut.oncancel = () => { if (homeSlideCleanup === done) done(); };
+      } else {
+        d.neighborCol?.classList.remove("is-slide-neighbor");
+        main.classList.remove("is-home-sliding");
+      }
+    };
+    main.addEventListener("pointerup", endDrag, { passive: true });
+    main.addEventListener("pointercancel", endDrag, { passive: true });
+  };
+
+  const mountPanoramaSwipe = (stage) => {
+    if (!stage || stage.classList.contains("fm-stage--home")) return;
+    const sky = stage.querySelector(".fm-stage__skyline[data-pano-idx]");
+    const main = stage.querySelector(".fm-stage__main");
+    if (!sky || !main || main.dataset.panoSwipe === "1") return;
+    const idx = Number(sky.dataset.panoIdx);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= PANORAMA_STRIP.length) return;
+    main.dataset.panoSwipe = "1";
+
+    let drag = null;
+    let suppressClickUntil = 0;
+    const contentCols = () => [...main.children].filter((c) => !c.classList.contains("fm-spokes"));
+    main.addEventListener("click", (event) => {
+      if (performance.now() < suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+    main.addEventListener("pointerdown", (event) => {
+      if (!compactTurn.matches || event.pointerType === "mouse" || !event.isPrimary) return;
+      if (stage.classList.contains("is-gallery-open")) return;
+      if (document.querySelector(".fm-app-form:not([hidden]), #resume-view:not([hidden])")) return;
+      if (event.target.closest("input, select, textarea, .fm-spokes, .fm-app-form")) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now(), locked: false, aborted: false, dx: 0, cols: contentCols() };
+    }, { passive: true });
+    main.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id || drag.aborted) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.locked) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag.aborted = true; return; }
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          drag.locked = true;
+        } else {
+          return;
+        }
+      }
+      drag.dx = dx;
+      const canLeft = idx < PANORAMA_STRIP.length - 1;
+      const canRight = idx > 0;
+      const factor = (dx < 0 && !canLeft) || (dx > 0 && !canRight) ? 0.16 : 0.4;
+      const tx = `translate3d(${Math.round(dx * factor)}px, 0, 0)`;
+      drag.cols.forEach((col) => { col.style.transform = tx; });
+    }, { passive: true });
+    const endDrag = (event) => {
+      if (!drag || (event && event.pointerId !== drag.id)) return;
+      const d = drag;
+      drag = null;
+      if (!d.locked) return;
+      suppressClickUntil = performance.now() + 260;
+      const dt = Math.max(1, performance.now() - d.t);
+      const vx = d.dx / dt;
+      const liveX = d.cols[0]?.style.transform || "";
+      d.cols.forEach((col) => { col.style.transform = ""; });
+      if ((d.dx < -48 || vx < -0.3) && idx < PANORAMA_STRIP.length - 1) {
+        navigate(PANORAMA_STRIP[idx + 1], { push: true, direction: "forward" });
+      } else if ((d.dx > 48 || vx > 0.3) && idx > 0) {
+        navigate(PANORAMA_STRIP[idx - 1], { push: true, direction: "backward" });
+      } else if (!reduceMotion.matches && liveX) {
+        d.cols.forEach((col) => {
+          col.animate(
+            [{ transform: liveX }, { transform: "translate3d(0, 0, 0)" }],
+            { duration: 220, easing: EASE_OUT },
+          );
+        });
+      }
+    };
+    main.addEventListener("pointerup", endDrag, { passive: true });
+    main.addEventListener("pointercancel", endDrag, { passive: true });
+  };
+
+  document.addEventListener("fm-card-open", () => setAppBarOpen(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && document.body.classList.contains("fm-appbar-open")) {
+      event.preventDefault();
+      setAppBarOpen(false);
+    }
+  });
+  compactTurn.addEventListener?.("change", () => {
+    if (!compactTurn.matches) setAppBarOpen(false);
+    syncBackButton();
+  });
+
   // Initial setup on cold load: align Panorama skyline, mount persistent left-edge
   // peek if starting on lab.html / personal.html, and warm sibling Panorama worlds.
   const initialStage = document.querySelector(".home.fm-stage");
   if (initialStage) {
+    mountMobileAppBar(initialStage, { allowPeek: true });
+    mountHomePivot(initialStage);
+    mountPanoramaSwipe(initialStage);
     syncPanoramaSkyline(initialStage);
     mountPanoramaPeek(initialStage);
     document.fonts?.ready?.then(() => {
@@ -1327,6 +1930,10 @@
     if (backBtn) {
       event.preventDefault();
       if (backBtn.getAttribute("aria-disabled") === "true") return;
+      if (document.body.classList.contains("fm-appbar-open")) {
+        setAppBarOpen(false);
+        return;
+      }
       if (document.querySelector(".fm-app-form:not([hidden]), #resume-view:not([hidden])")) {
         window.FmCards?.reset?.();
         return;
@@ -1341,6 +1948,11 @@
         syncBackButton();
         return;
       }
+      const homeStage = document.querySelector(".fm-stage--home");
+      if (compactTurn.matches && homeStage && homeStage.dataset.homeTab && homeStage.dataset.homeTab !== "activity") {
+        switchHomeTab(homeStage, "activity", { animate: true });
+        return;
+      }
       if (historyIdx > 0) {
         history.back();
         return;
@@ -1348,6 +1960,11 @@
       const fallback = internalHref(backBtn);
       if (fallback) navigate(fallback, { push: true, direction: "backward" });
       return;
+    }
+
+    const spokeLink = event.target.closest?.(".fm-spokes__link");
+    if (spokeLink && document.body.classList.contains("fm-appbar-open")) {
+      setAppBarOpen(false);
     }
 
     const link = event.target.closest?.("a[href]");

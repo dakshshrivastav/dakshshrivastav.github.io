@@ -54,7 +54,9 @@
     document.body.classList.toggle("fm-resume-backdrop", open.has("resume-view"));
     document.body.classList.toggle("fm-resume-picker-open", visibleIds.has("resume"));
     document.body.classList.toggle("fm-resume-view-open", visibleIds.has("resume-view"));
+    document.body.classList.toggle("fm-sheet-open", inline.matches && visibleIds.size > 0);
   };
+  inline.addEventListener?.("change", syncBodyClasses);
 
   const clearAreaBounds = () => {
     rootStyle.removeProperty("--fm-card-top");
@@ -170,7 +172,16 @@
     // instead — its host may sit far from the trigger in the inline flow (the
     // résumé host is after the whole dashboard). Closing restores the slot.
     const slot = { parent: node.parentNode, next: node.nextSibling };
+    const isFixedSheet = () => Boolean(
+      inline.matches && (node.closest(".fm-stage") || node.id === "resume-view"),
+    );
     const place = () => {
+      if (isFixedSheet()) {
+        if (slot.parent?.isConnected && (node.parentNode !== slot.parent || node.nextSibling !== slot.next)) {
+          slot.parent.insertBefore(node, slot.next);
+        }
+        return;
+      }
       const anchor = open.has(id) && inline.matches ? inlineAnchor?.(activeTrigger) : null;
       if (anchor && anchor.parentNode) {
         if (node.parentNode !== anchor.parentNode || node.previousSibling !== anchor) anchor.after(node);
@@ -183,7 +194,7 @@
       if (!open.has(id)) return;
       place();
       // Crossing into the inline flow while open can leave the card off-screen.
-      if (inline.matches) node.scrollIntoView({ block: "nearest" });
+      if (inline.matches && !isFixedSheet()) node.scrollIntoView({ block: "nearest" });
     };
     inline.addEventListener?.("change", onInlineChange);
     const setExpanded = (value) => {
@@ -217,7 +228,7 @@
       // pin them at their old position, then glide to the new layout on the
       // floaty token. Panels compose with their mid-flight recede transform
       // and keep their CSS transition, so the recovery rides the depth wave.
-      if (!inline.matches || reduceMotion.matches) { collapse(); return; }
+      if (!inline.matches || isFixedSheet() || reduceMotion.matches) { collapse(); return; }
       // Scroll anchoring would compensate the collapse on its own and fight
       // the FLIP; the glide is the only recovery mechanism for this window.
       document.body.style.overflowAnchor = "none";
@@ -299,7 +310,7 @@
       // off-screen; bring it into view. Fixed-area cards are always visible.
       // (scroll-behavior: smooth comes from the base CSS; the reduced-motion
       // block flattens it.)
-      if (inline.matches) {
+      if (inline.matches && !isFixedSheet()) {
         node.scrollIntoView({ block: "nearest" });
       }
     };
@@ -318,8 +329,9 @@
       if (reduceMotion.matches) { finishClose(); return; }
       node.classList.remove("is-opening");
       node.classList.add("is-closing");
+      const expectedClose = typeof closeAnimation === "function" ? closeAnimation() : closeAnimation;
       const onEnd = (event) => {
-        if (event.target !== node || event.animationName !== closeAnimation) return;
+        if (event.target !== node || event.animationName !== expectedClose) return;
         finishClose();
       };
       const timer = window.setTimeout(finishClose, 600);

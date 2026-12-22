@@ -31,7 +31,7 @@
   </div>
   <a class="fm-skip-link" href="#main-content">Skip to content</a>
 
-  <main class="home fm-stage" id="main-content" tabindex="-1">
+  <main class="home fm-stage fm-stage--home" id="main-content" data-home-tab="activity" tabindex="-1">
     <div class="fm-stage__top" data-fm-card-obscure="left">
       <p class="fm-stage__meta">New Delhi, India · SRM AP</p>
       <div class="fm-stage__utils">
@@ -44,6 +44,12 @@
       <a class="fm-stage__title-hint" href="lab.html" aria-label="Open Lab — homelab, teardowns and systems notes">lab</a>
       <a class="fm-stage__title-hint" href="personal.html" aria-label="Open Personal — photography, music and hobbies">personal</a>
     </header>
+
+    <nav class="fm-home-pivot" aria-label="Home sections" data-fm-home-pivot data-fm-card-obscure="left">
+      <button class="fm-pivot__item is-active" type="button" data-fm-home-tab="activity" aria-pressed="true">activity</button>
+      <button class="fm-pivot__item" type="button" data-fm-home-tab="work" aria-pressed="false">work</button>
+      <button class="fm-pivot__item" type="button" data-fm-home-tab="about" aria-pressed="false">about</button>
+    </nav>
 
     <div class="fm-stage__main">
       <section class="fm-stage__col fm-stage__about" aria-labelledby="stage-about-heading">

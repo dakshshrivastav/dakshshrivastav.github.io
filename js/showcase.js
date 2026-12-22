@@ -563,14 +563,19 @@
       const cover = artwork(project, true);
       cover.setAttribute("aria-hidden", "true");
       const status = Array.isArray(project.specs) ? project.specs.at(-1)?.value : "";
-      const meta = [project.category, status].filter(Boolean).join(" · ");
-      piece.append(cover, el("span", "folio-title", project.title),
-        ...(meta ? [el("span", "fm-caption", meta)] : []));
+      const metaText = [project.category, status].filter(Boolean).join(" · ");
+      const meta = el("span", "folio-meta");
+      meta.append(el("span", "folio-title", project.title));
+      if (project.tagline) meta.append(el("span", "folio-tagline", project.tagline));
+      if (metaText) meta.append(el("span", "fm-caption", metaText));
+      piece.append(cover, meta);
       return piece;
     };
 
     const pivotNav = document.querySelector(".fm-pivot");
     const filterBtns = pivotNav ? [...pivotNav.querySelectorAll("[data-fm-section-filter]")] : [];
+    const desktopStage = window.matchMedia("(min-width: 1024px)");
+    const viewportEl = host.closest(".folio-viewport");
 
     // Non-looping persistent horizontal canvas for gallery sub-sections
     // (all | systems | product | visual):
@@ -607,13 +612,28 @@
         return pane;
       });
       host.replaceChildren(track);
+      viewportEl?.classList.add("is-hydrated");
       window.FmReveal?.attachAll?.(".folio-art", track);
 
       let activeHeaderAnims = [];
       let trackAnim = null;
 
+      const syncMobilePivotScroll = (idx, { smooth = false } = {}) => {
+        if (desktopStage.matches || !pivotNav) return;
+        const maxScroll = Math.max(0, pivotNav.scrollWidth - pivotNav.clientWidth);
+        if (maxScroll <= 2) {
+          pivotNav.scrollLeft = 0;
+          return;
+        }
+        const target = items[idx]?.btn;
+        if (!target) return;
+        const dest = idx === 0 ? 0 : Math.max(0, Math.min(maxScroll, Math.round(target.offsetLeft - 56)));
+        if (smooth) pivotNav.scrollTo({ left: dest, behavior: "smooth" });
+        else pivotNav.scrollLeft = dest;
+      };
+
       const computeHeaderShift = (idx) => {
-        if (idx === 0) return 0;
+        if (!desktopStage.matches || idx === 0) return 0;
         const first = items[0]?.btn;
         const target = items[idx]?.btn;
         if (!first || !target) return 0;
@@ -640,8 +660,13 @@
 
       const syncRestingPositions = () => {
         if (!track.isConnected) return;
-        const hShift = computeHeaderShift(activeIdx);
-        pivotNav.style.setProperty("--pivot-shift", `${hShift}px`);
+        if (desktopStage.matches) {
+          const hShift = computeHeaderShift(activeIdx);
+          pivotNav.style.setProperty("--pivot-shift", `${hShift}px`);
+        } else {
+          pivotNav.style.removeProperty("--pivot-shift");
+          syncMobilePivotScroll(activeIdx, { smooth: false });
+        }
         if (!trackAnim) {
           const tShift = computeTrackShift(activeIdx);
           track.style.transform = `translate3d(${tShift}px, 0, 0)`;
@@ -686,7 +711,12 @@
 
         const nextHeaderShift = computeHeaderShift(clamped);
         const nextTrackShift = computeTrackShift(clamped);
-        pivotNav.style.setProperty("--pivot-shift", `${nextHeaderShift}px`);
+        if (desktopStage.matches) {
+          pivotNav.style.setProperty("--pivot-shift", `${nextHeaderShift}px`);
+        } else {
+          pivotNav.style.removeProperty("--pivot-shift");
+          syncMobilePivotScroll(clamped, { smooth: !reduceMotion.matches });
+        }
         track.style.transform = `translate3d(${nextTrackShift}px, 0, 0)`;
 
         if (reduceMotion.matches) {
@@ -698,16 +728,18 @@
         const baseStride = panes[1] ? Math.max(1, panes[1].offsetLeft - panes[0].offsetLeft) : stepDist;
         const duration = Math.min(580, Math.round(430 + Math.min(2, stepDist / baseStride - 1) * 65));
 
-        items.forEach((it) => {
-          const anim = it.btn.animate(
-            [
-              { transform: `translate3d(${prevHeaderShift}px, 0, 0)` },
-              { transform: `translate3d(${nextHeaderShift}px, 0, 0)` },
-            ],
-            { duration, easing: EASE_OUT },
-          );
-          activeHeaderAnims.push(anim);
-        });
+        if (desktopStage.matches) {
+          items.forEach((it) => {
+            const anim = it.btn.animate(
+              [
+                { transform: `translate3d(${prevHeaderShift}px, 0, 0)` },
+                { transform: `translate3d(${nextHeaderShift}px, 0, 0)` },
+              ],
+              { duration, easing: EASE_OUT },
+            );
+            activeHeaderAnims.push(anim);
+          });
+        }
 
         const anim = track.animate(
           [
@@ -737,7 +769,6 @@
       });
 
       // Clicking the peeking previous pane in the left margin slides back one pane.
-      const viewportEl = host.closest(".folio-viewport");
       const onViewportClick = (event) => {
         if (activeIdx <= 0 || !viewportEl) return;
         const padLeft = parseFloat(getComputedStyle(viewportEl).paddingLeft) || 0;
@@ -748,6 +779,92 @@
         }
       };
       viewportEl?.addEventListener("click", onViewportClick);
+
+      // 1:1 horizontal touch swipe across gallery Pivot panes on mobile (<1024px).
+      let swipeDrag = null;
+      let suppressSwipeClickUntil = 0;
+      const onSwipeClickCapture = (event) => {
+        if (performance.now() < suppressSwipeClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      };
+      const onSwipeDown = (event) => {
+        if (desktopStage.matches || event.pointerType === "mouse" || !event.isPrimary) return;
+        if (document.querySelector(".fm-app-form:not([hidden]), #resume-view:not([hidden])")) return;
+        swipeDrag = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          t: performance.now(),
+          baseShift: computeTrackShift(activeIdx),
+          locked: false,
+          aborted: false,
+          dx: 0,
+        };
+      };
+      const onSwipeMove = (event) => {
+        if (!swipeDrag || event.pointerId !== swipeDrag.id || swipeDrag.aborted) return;
+        const dx = event.clientX - swipeDrag.x;
+        const dy = event.clientY - swipeDrag.y;
+        if (!swipeDrag.locked) {
+          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipeDrag.aborted = true; return; }
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+            swipeDrag.locked = true;
+            if (trackAnim) { try { trackAnim.cancel(); } catch { /* ignore */ } trackAnim = null; }
+            track.classList.add("is-panning");
+          } else {
+            return;
+          }
+        }
+        swipeDrag.dx = dx;
+        const atEdge = (activeIdx === 0 && dx > 0) || (activeIdx === n - 1 && dx < 0);
+        const damped = atEdge ? dx * 0.28 : dx;
+        track.style.transform = `translate3d(${swipeDrag.baseShift + damped}px, 0, 0)`;
+      };
+      const onSwipeEnd = (event) => {
+        if (!swipeDrag || (event && event.pointerId !== swipeDrag.id)) return;
+        const d = swipeDrag;
+        swipeDrag = null;
+        if (!d.locked) return;
+        suppressSwipeClickUntil = performance.now() + 260;
+        const dt = Math.max(1, performance.now() - d.t);
+        const vx = d.dx / dt;
+        const vpWidth = viewportEl?.clientWidth || window.innerWidth;
+        const threshold = Math.min(64, vpWidth * 0.18);
+        if ((d.dx < -threshold || vx < -0.3) && activeIdx < n - 1) {
+          switchTo(activeIdx + 1);
+        } else if ((d.dx > threshold || vx > 0.3) && activeIdx > 0) {
+          switchTo(activeIdx - 1);
+        } else {
+          const fromX = readLiveTranslateX(track, d.baseShift);
+          track.style.transform = `translate3d(${d.baseShift}px, 0, 0)`;
+          if (reduceMotion.matches) {
+            track.classList.remove("is-panning");
+          } else {
+            const anim = track.animate(
+              [
+                { transform: `translate3d(${fromX}px, 0, 0)` },
+                { transform: `translate3d(${d.baseShift}px, 0, 0)` },
+              ],
+              { duration: 260, easing: EASE_OUT },
+            );
+            trackAnim = anim;
+            const done = () => {
+              if (trackAnim !== anim) return;
+              trackAnim = null;
+              track.classList.remove("is-panning");
+            };
+            anim.onfinish = done;
+            anim.oncancel = done;
+          }
+        }
+      };
+      viewportEl?.addEventListener("click", onSwipeClickCapture, true);
+      viewportEl?.addEventListener("pointerdown", onSwipeDown, { passive: true });
+      viewportEl?.addEventListener("pointermove", onSwipeMove, { passive: true });
+      viewportEl?.addEventListener("pointerup", onSwipeEnd, { passive: true });
+      viewportEl?.addEventListener("pointercancel", onSwipeEnd, { passive: true });
 
       syncRestingPositions();
       document.fonts?.ready?.then(syncRestingPositions);
@@ -769,12 +886,18 @@
         activeHeaderAnims.forEach((a) => { try { a.cancel(); } catch { /* ignore */ } });
         activeHeaderAnims = [];
         if (trackAnim) { try { trackAnim.cancel(); } catch { /* ignore */ } trackAnim = null; }
+        viewportEl?.removeEventListener("click", onSwipeClickCapture, true);
         viewportEl?.removeEventListener("click", onViewportClick);
+        viewportEl?.removeEventListener("pointerdown", onSwipeDown);
+        viewportEl?.removeEventListener("pointermove", onSwipeMove);
+        viewportEl?.removeEventListener("pointerup", onSwipeEnd);
+        viewportEl?.removeEventListener("pointercancel", onSwipeEnd);
         window.removeEventListener("resize", onResize);
         host.classList.remove("folio-track-host");
       };
     } else {
       projects.forEach((project, index) => host.append(buildPiece(project, index)));
+      viewportEl?.classList.add("is-hydrated");
       window.FmReveal?.attachAll?.(".folio-art", host);
     }
   };
