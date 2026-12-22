@@ -3250,7 +3250,7 @@ a.fm-pulse-card:active {
   transform: scale(0.985);
 }
 @media (hover: hover) and (pointer: fine) {
-  a.fm-pulse-card:not(.fm-pulse-card--repo):hover {
+  a.fm-pulse-card:not(.fm-pulse-card--repo):not(.fm-pulse-card--music):hover {
     background: var(--tile);
   }
   a.fm-pulse-card--repo:hover .fm-pulse-card__title {
@@ -3340,68 +3340,176 @@ a.fm-pulse-card:active {
 .fm-lang-legend__pct {
   color: var(--muted);
 }
-/* Zune-inspired Now Playing / On Repeat tile */
+/* Authentic Zune Music Tile — restyled from zune_music_tile_preview.html */
 .fm-pulse-card--music {
+  --zune-tile-bg: #141414;
+  --zune-tile-bg-hover: #1d151d;
+  --zune-magenta: #d80073;
+  --zune-orange: #e86b1c;
+  --zune-ink: #ffffff;
+  --zune-ink-muted: rgba(255, 255, 255, 0.72);
+  --zune-ink-subtle: rgba(255, 255, 255, 0.5);
+
+  position: relative;
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 112px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px 12px 12px;
+  gap: 0;
+  min-height: 112px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(216, 0, 115, 0.24), transparent 55%),
+    radial-gradient(90% 120% at 100% 100%, rgba(232, 107, 28, 0.16), transparent 60%),
+    var(--zune-tile-bg);
+  color: var(--zune-ink);
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 220ms var(--ease-out),
+    transform 160ms var(--ease-out);
 }
 .fm-zune-art {
-  width: 72px;
-  height: 72px;
-  background: var(--tile);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
+  position: relative;
+  width: 112px;
+  height: 100%;
+  min-height: 112px;
   overflow: hidden;
+  background: #0a0a0a;
   flex: 0 0 auto;
 }
-.fm-zune-art svg {
-  width: 34px;
-  height: 34px;
+.fm-zune-art picture {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .fm-zune-art img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
+  transition: transform 420ms var(--ease-out);
+}
+.fm-zune-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    transparent 62%,
+    rgba(20, 20, 20, 0.88) 100%
+  );
+  pointer-events: none;
 }
 .fm-zune-meta {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  padding: 12px 12px 12px 14px;
+  gap: 1px;
+}
+.fm-zune-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  line-height: 1;
+}
+.fm-zune-kicker {
+  color: #ff4fa3;
+  font-size: inherit;
+  line-height: inherit;
+}
+.fm-zune-source {
+  color: var(--zune-ink-subtle);
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .fm-zune-track {
-  color: var(--text);
-  font-size: clamp(0.95rem, 1.15vw, 1.125rem);
-  font-weight: 300;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  font-family: "Segoe UI", var(--font-sans);
+  font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+  font-weight: 200;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: var(--zune-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fm-zune-artist {
-  color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
+  font-weight: 400;
   line-height: 1.25;
+  color: var(--zune-ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fm-zune-album {
-  color: var(--muted);
-  opacity: 0.72;
-  font-size: var(--text-xs);
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 400;
   line-height: 1.25;
+  color: var(--zune-ink-subtle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fm-zune-album:empty {
   display: none;
+}
+.fm-zune-play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  color: var(--zune-ink);
+  flex-shrink: 0;
+  transition:
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+.fm-zune-play svg {
+  width: 18px;
+  height: 18px;
+  transform: translateX(1px);
+  display: block;
+}
+@media (hover: hover) {
+  .fm-pulse-card--music:hover {
+    background-color: var(--zune-tile-bg-hover);
+  }
+  .fm-pulse-card--music:hover .fm-zune-art img {
+    transform: scale(1.04);
+  }
+  .fm-pulse-card--music:hover .fm-zune-play {
+    background-color: var(--zune-magenta);
+    border-color: var(--zune-magenta);
+  }
+}
+.fm-pulse-card--music:focus-visible {
+  background-color: var(--zune-tile-bg-hover);
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+.fm-pulse-card--music:focus-visible .fm-zune-play {
+  background-color: var(--zune-magenta);
+  border-color: var(--zune-magenta);
+}
+.fm-pulse-card--music:active {
+  transform: scale(0.985);
 }
 .fm-live__band {
   position: relative;
@@ -3906,16 +4014,31 @@ a.fm-pulse-card:active {
   .fm-stage__foot [data-fm-contact-link] {
     display: none;
   }
-  /* Keep touch swipes active even when dragging across tiles, links, or cards. */
-  .fm-stage--home .fm-stage__main,
-  .fm-stage--home .fm-stage__main :is(a, button),
-  .fm-stage--lab .fm-stage__main,
-  .fm-stage--lab .fm-stage__main :is(a, button),
-  .fm-stage--personal .fm-stage__main,
-  .fm-stage--personal .fm-stage__main :is(a, button),
+  /* Keep touch swipes active across the full stage right down to the bottom bar. */
+  .home.fm-stage,
+  .fm-stage__main,
+  .fm-stage__main :is(a, button),
+  .fm-stage__foot,
+  .fm-stage__foot :is(a, button),
   .fm-stage--folio .folio-viewport,
   .fm-stage--folio .folio-viewport :is(a, button) {
     touch-action: pan-y;
+  }
+  .fm-stage__main {
+    flex: 1 1 auto;
+    align-content: start;
+  }
+  .fm-stage__main--folio {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+  }
+  .fm-stage--folio .folio-viewport {
+    flex: 1 1 auto;
+  }
+  .fm-stage__foot {
+    margin-top: auto;
+    padding-top: 20px;
   }
   /* Mobile Panorama skyline & Gallery Pivot: natively scrollable with visible
      neighbor peek instead of negative transform clipping. */
@@ -3924,6 +4047,7 @@ a.fm-pulse-card:active {
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
   }
   .fm-stage__skyline[data-pano-idx]::-webkit-scrollbar,
   .fm-pivot::-webkit-scrollbar {
@@ -3950,6 +4074,7 @@ a.fm-pulse-card:active {
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
   }
   .fm-home-pivot::-webkit-scrollbar {
     display: none;
@@ -4008,12 +4133,25 @@ a.fm-pulse-card:active {
   .fm-stage--home .fm-mosaic__sub {
     min-height: 9rem;
   }
-  /* WP7 Fixed Bottom Application Bar & slide-up overflow drawer. */
+  .fm-pulse-card--music {
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    min-height: 88px;
+  }
+  .fm-zune-art {
+    width: 88px;
+    min-height: 88px;
+  }
+  .fm-zune-play {
+    width: 38px;
+    height: 38px;
+    margin-right: 12px;
+  }
+  /* WP7 Fixed Bottom Application Bar & Folio × Metro spoke drawer. */
   .fm-appbar-scrim {
     position: fixed;
     inset: 0;
     z-index: 29;
-    background: rgb(0 0 0 / 0.52);
+    background: rgb(0 0 0 / 0.56);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -4035,38 +4173,29 @@ a.fm-pulse-card:active {
     right: 0;
     bottom: 0;
     z-index: 30;
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    justify-content: space-around;
-    gap: 2px;
-    padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
-    background: var(--surface);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: start;
+    justify-items: center;
+    gap: 0;
+    padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    background: var(--bg);
     border-top: 1px solid var(--line);
-    touch-action: none;
+    touch-action: manipulation;
   }
   .fm-spokes.is-receded {
     opacity: 1;
     transform: none;
   }
-  .fm-appbar__grab {
-    position: absolute;
-    top: 4px;
-    left: 50%;
-    width: 28px;
-    height: 2px;
-    background: var(--line);
-    transform: translateX(-50%);
-    pointer-events: none;
-  }
   .fm-spokes__circle {
     position: relative;
-    flex: 1 1 0;
-    max-width: 84px;
-    width: 36px;
+    width: 72px;
     height: 36px;
+    border-radius: 999px;
     font-size: 1rem;
-    margin: 6px auto 20px;
+    margin: 0 0 19px;
+    padding: 0;
     border: 1.5px solid var(--text);
     background: transparent;
     color: var(--text);
@@ -4079,7 +4208,7 @@ a.fm-pulse-card:active {
   .fm-spokes__circle::after {
     content: "back";
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 5px);
     left: 50%;
     transform: translateX(-50%);
     font-size: 0.6875rem;
@@ -4091,7 +4220,7 @@ a.fm-pulse-card:active {
   }
   .fm-spokes__circle:not([aria-disabled="true"]):is(:active, .is-pressed) {
     background: var(--text);
-    color: var(--surface);
+    color: var(--bg);
     border-color: var(--text);
     opacity: 1;
     transform: scale(0.88);
@@ -4100,28 +4229,28 @@ a.fm-pulse-card:active {
     color: var(--text);
   }
   .fm-appbar__btn {
-    flex: 1 1 0;
-    max-width: 84px;
+    width: 100%;
+    max-width: 88px;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    gap: 4px;
+    gap: 5px;
     min-width: 56px;
-    padding: 6px 4px 4px;
+    margin: 0;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--text);
     cursor: pointer;
     transition:
-      background-color 90ms var(--ease-out),
       opacity 120ms var(--ease-out),
       transform 90ms var(--ease-out);
   }
-  .fm-appbar__circle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .fm-appbar__circle,
+  .fm-appbar__dots .fm-appbar__circle {
+    display: grid;
+    place-items: center;
     width: 36px;
     height: 36px;
     border-radius: 999px;
@@ -4135,46 +4264,24 @@ a.fm-pulse-card:active {
       color 90ms var(--ease-out),
       opacity 90ms var(--ease-out);
   }
-  .fm-appbar__btn:is(:active, .is-pressed) .fm-appbar__circle {
+  .fm-appbar__btn:is(:active, .is-pressed) .fm-appbar__circle,
+  .fm-spokes.is-appbar-open .fm-appbar__dots .fm-appbar__circle {
     background: var(--text);
-    color: var(--surface);
+    color: var(--bg);
     border-color: var(--text);
     opacity: 1;
+  }
+  .fm-appbar__btn:is(:active, .is-pressed) .fm-appbar__circle {
     transform: scale(0.88);
   }
-  .fm-appbar__btn:is(:active, .is-pressed) .fm-appbar__caption {
+  .fm-appbar__btn:is(:active, .is-pressed) .fm-appbar__caption,
+  .fm-spokes.is-appbar-open .fm-appbar__dots .fm-appbar__caption {
     color: var(--text);
   }
   .fm-appbar__circle svg {
     width: 16px;
     height: 16px;
     display: block;
-  }
-  .fm-appbar__dots-glyph {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 36px;
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    line-height: 1;
-    opacity: 0.85;
-    transition:
-      transform 90ms var(--ease-out),
-      opacity 90ms var(--ease-out);
-  }
-  .fm-appbar__dots:is(:active, .is-pressed) {
-    background: var(--tile);
-  }
-  .fm-appbar__dots:is(:active, .is-pressed) .fm-appbar__dots-glyph {
-    opacity: 1;
-    transform: scale(0.9);
-  }
-  .fm-spokes.is-appbar-open .fm-appbar__dots .fm-appbar__dots-glyph,
-  .fm-spokes.is-appbar-open .fm-appbar__dots .fm-appbar__caption {
-    color: var(--text);
-    opacity: 1;
   }
   .fm-appbar__caption {
     font-size: 0.6875rem;
@@ -4191,14 +4298,14 @@ a.fm-pulse-card:active {
     bottom: 100%;
     display: flex;
     flex-direction: column;
-    gap: 0;
-    padding: 8px 0;
-    background: var(--surface);
+    gap: 2px;
+    padding: 20px max(20px, calc((100% - 640px) / 2), env(safe-area-inset-right, 0px)) 16px max(20px, calc((100% - 640px) / 2), env(safe-area-inset-left, 0px));
+    background: var(--bg);
     border-top: 1px solid var(--line);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transform: translate3d(0, 18px, 0);
+    transform: translate3d(0, 14px, 0);
     transition:
       transform 220ms var(--ease-in-out),
       opacity 180ms var(--ease-in-out),
@@ -4210,7 +4317,7 @@ a.fm-pulse-card:active {
     pointer-events: auto;
     transform: translate3d(0, 0, 0);
     transition:
-      transform 280ms var(--ease-out),
+      transform 260ms var(--ease-out),
       opacity 220ms var(--ease-out),
       visibility 0s linear 0s;
   }
@@ -4218,61 +4325,68 @@ a.fm-pulse-card:active {
     position: relative;
     display: flex;
     align-items: center;
-    min-height: 46px;
-    padding: 0 24px;
-    font-size: 1.125rem;
-    font-weight: 300;
-    --rest-op: 0.62;
+    min-height: 44px;
+    padding: 4px 0 4px 20px;
+    border-left: 1px solid var(--line);
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    font-weight: 200;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+    text-transform: lowercase;
+    --rest-op: 0.36;
     opacity: var(--rest-op);
     transition:
-      background-color 90ms var(--ease-out),
-      transform 100ms var(--ease-out),
-      opacity 100ms var(--ease-out);
+      transform 140ms var(--ease-out),
+      opacity 140ms var(--ease-out);
   }
+  .fm-spokes.is-appbar-open .fm-spokes__link:nth-child(2) { transition-delay: 25ms; }
+  .fm-spokes.is-appbar-open .fm-spokes__link:nth-child(3) { transition-delay: 50ms; }
+  .fm-spokes.is-appbar-open .fm-spokes__link:nth-child(4) { transition-delay: 75ms; }
+  .fm-spokes.is-appbar-open .fm-spokes__link:nth-child(5) { transition-delay: 100ms; }
   .fm-spokes__link:is(:active, .is-pressed) {
-    background: var(--tile);
     opacity: 1;
-    transform: translate3d(4px, 0, 0);
+    transform: translate3d(6px, 0, 0);
+    background: transparent;
   }
   .fm-spokes__link[aria-current="page"] {
     --rest-op: 1;
-    font-weight: 400;
+    font-weight: 300;
   }
   .fm-spokes__link[aria-current="page"]::before {
     content: "";
     position: absolute;
-    left: 0;
-    top: 10px;
-    bottom: 10px;
-    width: 3px;
+    left: -1px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
     background: var(--text);
   }
   .fm-appbar__theme {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
-    min-height: 46px;
-    margin-top: 6px;
-    padding: 12px 24px 10px;
+    min-height: 44px;
+    margin-top: 14px;
+    padding: 12px 0 2px;
     border: 0;
     border-top: 1px solid var(--line);
     background: transparent;
-    color: var(--text);
-    font-size: var(--text-sm);
+    color: var(--muted);
+    font-size: var(--text-xs);
     font-weight: 400;
-    text-transform: lowercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     text-align: left;
     cursor: pointer;
+    transform-origin: left center;
     transition:
-      background-color 90ms var(--ease-out),
-      transform 100ms var(--ease-out),
-      opacity 100ms var(--ease-out);
+      color 120ms var(--ease-out),
+      transform 100ms var(--ease-out);
   }
   .fm-appbar__theme:is(:active, .is-pressed) {
-    background: var(--tile);
-    opacity: 1;
-    transform: translate3d(4px, 0, 0);
+    color: var(--text);
+    transform: scale(0.98);
   }
   .fm-stage--personal.is-gallery-open .fm-personal-aside {
     display: none;
@@ -4604,17 +4718,20 @@ a.fm-pulse-card:active {
     padding: 10px 0 6px;
   }
   .fm-pulse-card--music {
-    grid-template-columns: 56px minmax(0, 1fr);
-    padding: 10px 14px 10px 10px;
-    gap: 12px;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    min-height: 88px;
+    padding: 0;
+    gap: 0;
   }
   .fm-zune-art {
-    width: 56px;
-    height: 56px;
+    width: 88px;
+    min-height: 88px;
+    height: 100%;
   }
-  .fm-zune-art svg {
-    width: 28px;
-    height: 28px;
+  .fm-zune-play {
+    width: 38px;
+    height: 38px;
+    margin-right: 14px;
   }
   .fm-live__cols {
     padding-top: 12px;
@@ -4710,13 +4827,30 @@ a.fm-pulse-card:active {
     gap: 4px;
   }
   .fm-pulse-card--music {
-    grid-template-columns: 44px minmax(0, 1fr);
-    padding: 6px 10px 6px 6px;
-    gap: 8px;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    min-height: 72px;
+    padding: 0;
+    gap: 0;
   }
   .fm-zune-art {
-    width: 44px;
-    height: 44px;
+    width: 72px;
+    min-height: 72px;
+    height: 100%;
+  }
+  .fm-zune-meta {
+    padding: 8px 10px 8px 12px;
+  }
+  .fm-zune-track {
+    font-size: 1.125rem;
+  }
+  .fm-zune-play {
+    width: 34px;
+    height: 34px;
+    margin-right: 10px;
+  }
+  .fm-zune-play svg {
+    width: 15px;
+    height: 15px;
   }
   .fm-stage__writing {
     margin-top: 4px;

@@ -25,6 +25,7 @@
   let currentPath = window.location.pathname + window.location.search;
   let navGen = 0;
   let activeAnims = [];
+  let activeAppBarGhosts = [];
   let activeCameraOut = null;
   let activeMidStage = null;
   let activeStageCleanup = null;
@@ -34,6 +35,17 @@
   // Sanitized stage snapshots keyed by page name ("index.html", "lab.html", "personal.html")
   // so persistent left-edge peeks (and 2-step 0 <-> 2 pans) reflect live content.
   const panoSnapCache = new Map();
+  let lastSnapVpWidth = window.innerWidth;
+  const isFreshSnap = (entry) => Boolean(entry && Math.abs((entry.vpWidth || 0) - window.innerWidth) <= 24);
+  const getValidSnap = (pageName) => {
+    const entry = panoSnapCache.get(pageName);
+    if (!entry) return null;
+    if (!isFreshSnap(entry)) {
+      panoSnapCache.delete(pageName);
+      return null;
+    }
+    return entry;
+  };
 
   const cancelActiveAnims = () => {
     activeAnims.forEach((a) => { try { a.cancel(); } catch { /* ignore */ } });
@@ -50,6 +62,10 @@
     }
     if (activeMidStage) { activeMidStage.remove(); activeMidStage = null; }
     if (activeCameraOut) { activeCameraOut.remove(); activeCameraOut = null; }
+    if (activeAppBarGhosts.length) {
+      activeAppBarGhosts.forEach((g) => g.remove());
+      activeAppBarGhosts = [];
+    }
     root.classList.remove("is-turning");
   };
 
@@ -181,7 +197,7 @@
         height = geom.height;
       }
     }
-    const entry = { clone, laneWidth, fullMainWidth, height };
+    const entry = { clone, laneWidth, fullMainWidth, height, vpWidth: window.innerWidth };
     panoSnapCache.set(pageName, entry);
     return geom;
   };
@@ -361,14 +377,15 @@
   };
 
   const ensurePanoramaSnapshot = async (pageName) => {
-    if (panoSnapCache.has(pageName)) return panoSnapCache.get(pageName);
+    const cached = getValidSnap(pageName);
+    if (cached) return cached;
     const fetched = await fetchPage(pageName).catch(() => null);
     if (!fetched) return null;
     const doc = new DOMParser().parseFromString(fetched.html, "text/html");
     const main = doc.querySelector("main.home.fm-stage");
     if (!main) return null;
     recordStageSnapshot(pageName, main);
-    return panoSnapCache.get(pageName) || null;
+    return getValidSnap(pageName);
   };
 
   // Mount (or refresh) the persistent left-edge peek of the previous Panorama
@@ -437,8 +454,9 @@
     if (!(idx > 0 && idx < PANORAMA_STRIP.length)) return null;
 
     const prevName = PANORAMA_STRIP[idx - 1];
-    if (panoSnapCache.has(prevName)) {
-      return mountPanoramaPeekSync(stageEl, prevName, panoSnapCache.get(prevName), { hiddenDuringPan });
+    const cached = getValidSnap(prevName);
+    if (cached) {
+      return mountPanoramaPeekSync(stageEl, prevName, cached, { hiddenDuringPan });
     }
     const entry = await ensurePanoramaSnapshot(prevName);
     if (!entry || !stageEl.isConnected) return null;
@@ -817,7 +835,7 @@
     const newStride = isDesktop
       ? (newGeom ? newGeom.stride : oldStride)
       : Math.round(window.innerWidth);
-    const midEntry = panoSnapCache.get("lab.html");
+    const midEntry = getValidSnap("lab.html");
     const midStride = (midEntry?.laneWidth && newGeom)
       ? Math.round(midEntry.laneWidth + newGeom.padLeft - newGeom.panoPeek)
       : newStride;
@@ -976,11 +994,15 @@
       });
     } else if (steps === -1) {
       // newMain IS the canvas peeking at -newStride (0.38); glide it smoothly to 0 (1.0).
+      // Ensure oldCols slides fully clear of the lane instead of stopping mid-viewport
+      // when returning from a wider page (personal.html) to a narrower one (lab.html).
+      const laneClear = newGeom ? Math.round(newGeom.clipRightViewport - newGeom.mainRect.left) + 40 : newStride;
+      const exitRight = Math.max(newStride, laneClear);
       oldCols.forEach((col) => {
         activeAnims.push(col.animate(
           [
             { opacity: 1, transform: "translate3d(0, 0, 0)" },
-            { opacity: 1, transform: `translate3d(${newStride}px, 0, 0)` },
+            { opacity: 1, transform: `translate3d(${exitRight}px, 0, 0)` },
           ],
           { duration: DURATION, easing: EASE_OUT, fill: "forwards" },
         ));
@@ -1182,7 +1204,7 @@
     let scriptsReady = false;
     if (isPanorama && !reduceMotion.matches) {
       const tasks = [fetchPage(href).catch(() => null)];
-      if (Math.abs(motion.steps) === 2 && !panoSnapCache.has("lab.html")) {
+      if (Math.abs(motion.steps) === 2 && !getValidSnap("lab.html")) {
         tasks.push(ensurePanoramaSnapshot("lab.html"));
       }
       [fetched] = await Promise.all(tasks);
@@ -1233,6 +1255,10 @@
       if (gen !== navGen) return;
     }
 
+    const exitDashClone = (isPanorama && !reduceMotion.matches && fromName === "index.html")
+      ? page.querySelector(".fm-dashboard")?.cloneNode(true) || null
+      : null;
+
     window.FmDashboard?.unmount?.();
     window.FmShowcase?.unmount?.();
     window.FmPersonal?.unmount?.();
@@ -1267,7 +1293,16 @@
     const livePage = page.isConnected ? page : document.querySelector(".home:not(.fm-camera-out)");
     if (!livePage) { hardNavigate(finalUrl); return; }
 
+    const prevAppBarState = captureMobileAppBar(livePage);
+
     if (usePanorama) {
+      if (exitDashClone) {
+        exitDashClone.inert = true;
+        exitDashClone.setAttribute("aria-hidden", "true");
+        exitDashClone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+        const exitHost = livePage.querySelector("[data-fm-dashboard-host]");
+        if (exitHost) exitHost.replaceChildren(exitDashClone);
+      }
       const oldRect = livePage.getBoundingClientRect();
       livePage.inert = true;
       livePage.classList.add("fm-camera-out");
@@ -1314,11 +1349,13 @@
     syncPanoramaSkyline(newMain);
     const newGeom = recordStageSnapshot(toName, newMain);
     syncBackButton();
+    animateMobileAppBar(prevAppBarState, newMain);
 
     const toIdx = PANORAMA_STRIP.indexOf(toName);
     const prevName = toIdx > 0 ? PANORAMA_STRIP[toIdx - 1] : null;
-    const peekEl = (prevName && desktopStage.matches && panoSnapCache.has(prevName))
-      ? mountPanoramaPeekSync(newMain, prevName, panoSnapCache.get(prevName), { hiddenDuringPan: usePanorama, geom: newGeom })
+    const prevSnap = prevName && desktopStage.matches ? getValidSnap(prevName) : null;
+    const peekEl = prevSnap
+      ? mountPanoramaPeekSync(newMain, prevName, prevSnap, { hiddenDuringPan: usePanorama, geom: newGeom })
       : null;
     const peekPromise = (!peekEl && prevName)
       ? mountPanoramaPeek(newMain, { hiddenDuringPan: usePanorama })
@@ -1339,6 +1376,8 @@
   const APPBAR_ICONS = {
     mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="0" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/></svg>',
     doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/><path d="M14 3v5h5M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    pages: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="4.5" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4.5" y="13.5" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="13.5" y="13.5" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>',
   };
 
   let appbarScrim = null;
@@ -1368,8 +1407,10 @@
       spokes.classList.toggle("is-appbar-open", open);
       const toggle = spokes.querySelector("[data-fm-appbar-toggle]");
       const label = spokes.querySelector("[data-fm-appbar-dots-label]");
+      const icon = spokes.querySelector("[data-fm-appbar-dots-icon]");
       if (toggle) toggle.setAttribute("aria-expanded", String(open));
       if (label) label.textContent = open ? "close" : "pages";
+      if (icon) icon.innerHTML = open ? APPBAR_ICONS.close : APPBAR_ICONS.pages;
     }
     syncBackButton();
   };
@@ -1405,6 +1446,122 @@
     }, 650);
   };
 
+  const getAppBarItems = (spokes) => {
+    const items = {};
+    if (!spokes) return items;
+    const selectors = {
+      back: "[data-fm-back]",
+      message: '[data-fm-app-open="contact-form"]',
+      resume: "[data-fm-resume-open]",
+      pages: "[data-fm-appbar-toggle]",
+    };
+    for (const [key, sel] of Object.entries(selectors)) {
+      const el = spokes.querySelector(sel);
+      if (el) items[key] = el;
+    }
+    return items;
+  };
+
+  const captureMobileAppBar = (stage) => {
+    if (!compactTurn.matches || reduceMotion.matches) return null;
+    const spokes = stage?.querySelector(".fm-spokes");
+    if (!spokes) return null;
+    const barRect = spokes.getBoundingClientRect();
+    if (barRect.width <= 0 || barRect.height <= 0) return null;
+    const found = getAppBarItems(spokes);
+    const items = {};
+    for (const [key, el] of Object.entries(found)) {
+      items[key] = { rect: el.getBoundingClientRect(), clone: el.cloneNode(true) };
+    }
+    return { barRect, items };
+  };
+
+  const animateMobileAppBar = (prevState, newStage) => {
+    if (!prevState || !compactTurn.matches || reduceMotion.matches) return;
+    const newSpokes = newStage?.querySelector(".fm-spokes");
+    if (!newSpokes) return;
+    const newBarRect = newSpokes.getBoundingClientRect();
+    if (newBarRect.width <= 0 || newBarRect.height <= 0) return;
+    const nextItems = getAppBarItems(newSpokes);
+
+    // FLIP glide surviving buttons to their new grid positions
+    for (const [key, newEl] of Object.entries(nextItems)) {
+      const prevEntry = prevState.items[key];
+      if (!prevEntry) continue;
+      const oldRect = prevEntry.rect;
+      const newRect = newEl.getBoundingClientRect();
+      const oldCx = oldRect.left + oldRect.width / 2;
+      const newCx = newRect.left + newRect.width / 2;
+      const dx = oldCx - newCx;
+      if (Math.abs(dx) > 0.5) {
+        try {
+          activeAnims.push(newEl.animate(
+            [
+              { transform: `translate3d(${dx}px, 0, 0)` },
+              { transform: "translate3d(0, 0, 0)" },
+            ],
+            { duration: 320, easing: EASE_OUT },
+          ));
+        } catch { /* ignore */ }
+      }
+    }
+
+    // Smooth exit ghost for removed buttons (e.g. résumé leaving index.html)
+    for (const [key, prevEntry] of Object.entries(prevState.items)) {
+      if (nextItems[key]) continue;
+      const oldRect = prevEntry.rect;
+      const ghost = prevEntry.clone;
+      ghost.classList.remove("is-pressed");
+      ghost.classList.add("fm-appbar__ghost");
+      ghost.removeAttribute("id");
+      ghost.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      ghost.inert = true;
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.style.position = "absolute";
+      ghost.style.left = `${oldRect.left - newBarRect.left}px`;
+      ghost.style.top = `${oldRect.top - newBarRect.top}px`;
+      ghost.style.width = `${oldRect.width}px`;
+      ghost.style.height = `${oldRect.height}px`;
+      ghost.style.margin = "0";
+      ghost.style.pointerEvents = "none";
+      newSpokes.append(ghost);
+      activeAppBarGhosts.push(ghost);
+
+      const cleanupGhost = () => {
+        ghost.remove();
+        activeAppBarGhosts = activeAppBarGhosts.filter((g) => g !== ghost);
+      };
+      try {
+        const anim = ghost.animate(
+          [
+            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+            { opacity: 0, transform: "translate3d(0, 14px, 0) scale(0.76)" },
+          ],
+          { duration: 220, easing: EASE_IN_OUT, fill: "forwards" },
+        );
+        anim.onfinish = cleanupGhost;
+        anim.oncancel = cleanupGhost;
+        activeAnims.push(anim);
+      } catch {
+        cleanupGhost();
+      }
+    }
+
+    // Smooth entrance for newly added buttons (e.g. résumé returning on index.html)
+    for (const [key, newEl] of Object.entries(nextItems)) {
+      if (prevState.items[key]) continue;
+      try {
+        activeAnims.push(newEl.animate(
+          [
+            { opacity: 0, transform: "translate3d(0, 14px, 0) scale(0.76)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+          ],
+          { duration: 280, delay: 50, easing: EASE_OUT, fill: "backwards" },
+        ));
+      } catch { /* ignore */ }
+    }
+  };
+
   const mountMobileAppBar = (stage, { allowPeek = false } = {}) => {
     if (!stage) return;
     const spokes = stage.querySelector(".fm-spokes");
@@ -1412,11 +1569,6 @@
     ensureAppBarScrim();
     if (spokes.dataset.fmAppbar === "1") return;
     spokes.dataset.fmAppbar = "1";
-
-    const grab = document.createElement("span");
-    grab.className = "fm-appbar__grab fm-appbar-only";
-    grab.setAttribute("aria-hidden", "true");
-    spokes.prepend(grab);
 
     const linksNav = spokes.querySelector(".fm-spokes__links");
     const makeActionBtn = ({ icon, caption, label, attrs }) => {
@@ -1453,7 +1605,7 @@
     dotsBtn.setAttribute("data-fm-appbar-toggle", "");
     dotsBtn.setAttribute("aria-expanded", "false");
     dotsBtn.setAttribute("aria-label", "Open pages and theme menu");
-    dotsBtn.innerHTML = '<span class="fm-appbar__dots-glyph" aria-hidden="true">•••</span><span class="fm-appbar__caption" data-fm-appbar-dots-label>pages</span>';
+    dotsBtn.innerHTML = `<span class="fm-appbar__circle" data-fm-appbar-dots-icon aria-hidden="true">${APPBAR_ICONS.pages}</span><span class="fm-appbar__caption" data-fm-appbar-dots-label>pages</span>`;
     dotsBtn.addEventListener("click", () => {
       setAppBarOpen(!spokes.classList.contains("is-appbar-open"));
     });
@@ -1504,30 +1656,6 @@
     spokes.addEventListener("pointerup", releasePressed, { passive: true });
     spokes.addEventListener("pointercancel", releasePressed, { passive: true });
     spokes.addEventListener("pointerleave", releasePressed, { passive: true });
-
-    // Touch swipe up/down on the App Bar opens or dismisses the drawer.
-    let barDrag = null;
-    let suppressBarClickUntil = 0;
-    spokes.addEventListener("pointerdown", (event) => {
-      if (!compactTurn.matches || event.pointerType === "mouse" || !event.isPrimary) return;
-      if (event.target.closest(".fm-spokes__links")) return;
-      barDrag = { y: event.clientY };
-    }, { passive: true });
-    spokes.addEventListener("pointerup", (event) => {
-      if (!barDrag) return;
-      const dy = event.clientY - barDrag.y;
-      barDrag = null;
-      if (Math.abs(dy) > 16) suppressBarClickUntil = performance.now() + 260;
-      if (dy < -24) setAppBarOpen(true);
-      else if (dy > 24) setAppBarOpen(false);
-    }, { passive: true });
-    spokes.addEventListener("pointercancel", () => { barDrag = null; }, { passive: true });
-    spokes.addEventListener("click", (event) => {
-      if (performance.now() < suppressBarClickUntil) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    }, true);
 
     if (allowPeek) scheduleAppBarPeek(spokes);
   };
@@ -1626,15 +1754,15 @@
     if (!main) return;
     let drag = null;
     let suppressClickUntil = 0;
-    main.addEventListener("click", (event) => {
+    stage.addEventListener("click", (event) => {
       if (performance.now() < suppressClickUntil) {
         event.preventDefault();
         event.stopPropagation();
       }
     }, true);
-    main.addEventListener("pointerdown", (event) => {
+    stage.addEventListener("pointerdown", (event) => {
       if (!compactTurn.matches || event.pointerType === "mouse" || !event.isPrimary) return;
-      if (event.target.closest("input, select, textarea, .fm-spokes, .fm-app-form")) return;
+      if (event.target.closest("input, select, textarea, .fm-stage__top, .fm-stage__skyline, .fm-home-pivot, .fm-spokes, .fm-app-form")) return;
       cleanupHomeSlide();
       const curTab = HOME_TABS.includes(stage.dataset.homeTab) ? stage.dataset.homeTab : "activity";
       const activeCol = stage.querySelector(HOME_COL_SELECTORS[curTab]);
@@ -1655,7 +1783,7 @@
         dampedDx: 0,
       };
     }, { passive: true });
-    main.addEventListener("pointermove", (event) => {
+    stage.addEventListener("pointermove", (event) => {
       if (!drag || event.pointerId !== drag.id || drag.aborted) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
@@ -1760,8 +1888,8 @@
         main.classList.remove("is-home-sliding");
       }
     };
-    main.addEventListener("pointerup", endDrag, { passive: true });
-    main.addEventListener("pointercancel", endDrag, { passive: true });
+    stage.addEventListener("pointerup", endDrag, { passive: true });
+    stage.addEventListener("pointercancel", endDrag, { passive: true });
   };
 
   const mountPanoramaSwipe = (stage) => {
@@ -1776,20 +1904,20 @@
     let drag = null;
     let suppressClickUntil = 0;
     const contentCols = () => [...main.children].filter((c) => !c.classList.contains("fm-spokes"));
-    main.addEventListener("click", (event) => {
+    stage.addEventListener("click", (event) => {
       if (performance.now() < suppressClickUntil) {
         event.preventDefault();
         event.stopPropagation();
       }
     }, true);
-    main.addEventListener("pointerdown", (event) => {
+    stage.addEventListener("pointerdown", (event) => {
       if (!compactTurn.matches || event.pointerType === "mouse" || !event.isPrimary) return;
       if (stage.classList.contains("is-gallery-open")) return;
       if (document.querySelector(".fm-app-form:not([hidden]), #resume-view:not([hidden])")) return;
-      if (event.target.closest("input, select, textarea, .fm-spokes, .fm-app-form")) return;
+      if (event.target.closest("input, select, textarea, .fm-stage__top, .fm-stage__skyline, .fm-spokes, .fm-app-form")) return;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now(), locked: false, aborted: false, dx: 0, cols: contentCols() };
     }, { passive: true });
-    main.addEventListener("pointermove", (event) => {
+    stage.addEventListener("pointermove", (event) => {
       if (!drag || event.pointerId !== drag.id || drag.aborted) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
@@ -1831,8 +1959,8 @@
         });
       }
     };
-    main.addEventListener("pointerup", endDrag, { passive: true });
-    main.addEventListener("pointercancel", endDrag, { passive: true });
+    stage.addEventListener("pointerup", endDrag, { passive: true });
+    stage.addEventListener("pointercancel", endDrag, { passive: true });
   };
 
   document.addEventListener("fm-card-open", () => setAppBarOpen(false));
@@ -1873,6 +2001,10 @@
       if (peekResizeTimer) window.clearTimeout(peekResizeTimer);
       peekResizeTimer = window.setTimeout(() => {
         peekResizeTimer = 0;
+        if (Math.abs(window.innerWidth - lastSnapVpWidth) > 24) {
+          lastSnapVpWidth = window.innerWidth;
+          panoSnapCache.clear();
+        }
         const cur = document.querySelector(".home.fm-stage:not(.fm-camera-out)");
         if (cur) mountPanoramaPeek(cur);
       }, 120);

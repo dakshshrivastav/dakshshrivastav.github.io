@@ -789,9 +789,11 @@
           event.stopPropagation();
         }
       };
+      const swipeHost = host.closest(".fm-stage") || viewportEl;
       const onSwipeDown = (event) => {
         if (desktopStage.matches || event.pointerType === "mouse" || !event.isPrimary) return;
         if (document.querySelector(".fm-app-form:not([hidden]), #resume-view:not([hidden])")) return;
+        if (event.target.closest("input, select, textarea, .fm-stage__top, .fm-stage__skyline, .fm-pivot, .fm-spokes, .fm-app-form, dialog")) return;
         swipeDrag = {
           id: event.pointerId,
           x: event.clientX,
@@ -860,11 +862,11 @@
           }
         }
       };
-      viewportEl?.addEventListener("click", onSwipeClickCapture, true);
-      viewportEl?.addEventListener("pointerdown", onSwipeDown, { passive: true });
-      viewportEl?.addEventListener("pointermove", onSwipeMove, { passive: true });
-      viewportEl?.addEventListener("pointerup", onSwipeEnd, { passive: true });
-      viewportEl?.addEventListener("pointercancel", onSwipeEnd, { passive: true });
+      swipeHost?.addEventListener("click", onSwipeClickCapture, true);
+      swipeHost?.addEventListener("pointerdown", onSwipeDown, { passive: true });
+      swipeHost?.addEventListener("pointermove", onSwipeMove, { passive: true });
+      swipeHost?.addEventListener("pointerup", onSwipeEnd, { passive: true });
+      swipeHost?.addEventListener("pointercancel", onSwipeEnd, { passive: true });
 
       syncRestingPositions();
       document.fonts?.ready?.then(syncRestingPositions);
@@ -886,12 +888,12 @@
         activeHeaderAnims.forEach((a) => { try { a.cancel(); } catch { /* ignore */ } });
         activeHeaderAnims = [];
         if (trackAnim) { try { trackAnim.cancel(); } catch { /* ignore */ } trackAnim = null; }
-        viewportEl?.removeEventListener("click", onSwipeClickCapture, true);
+        swipeHost?.removeEventListener("click", onSwipeClickCapture, true);
         viewportEl?.removeEventListener("click", onViewportClick);
-        viewportEl?.removeEventListener("pointerdown", onSwipeDown);
-        viewportEl?.removeEventListener("pointermove", onSwipeMove);
-        viewportEl?.removeEventListener("pointerup", onSwipeEnd);
-        viewportEl?.removeEventListener("pointercancel", onSwipeEnd);
+        swipeHost?.removeEventListener("pointerdown", onSwipeDown);
+        swipeHost?.removeEventListener("pointermove", onSwipeMove);
+        swipeHost?.removeEventListener("pointerup", onSwipeEnd);
+        swipeHost?.removeEventListener("pointercancel", onSwipeEnd);
         window.removeEventListener("resize", onResize);
         host.classList.remove("folio-track-host");
       };

@@ -36,13 +36,20 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const inline = window.matchMedia("(max-width: 1023.98px)");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-// Optional live music / presence config for the Zune-style "On repeat" tile
-// inside activity. Works with YouTube Music via either:
-//   - { provider: "listenbrainz", user: "<username>" }  (pair YT Music with Web Scrobbler or Pano Scrobbler; zero API key)
-//   - { provider: "lanyard", userId: "<discord_snowflake_id>" } (live Discord RPC for YouTube Music or Spotify)
-//   - { provider: "static", track: "…", artist: "…", album: "…", cover: "…", href: "…" }
-// Leave provider empty until connected; shows a calm Zune idle tile.
-const LISTENING = window.FmListening || { provider: "", user: "", userId: "" };
+// Hardcoded Zune-style "On repeat" tile inside activity (zero slow API wait).
+// Can still be overridden via window.FmListening = { track, artist, album, cover, href, source, kicker }.
+const DEFAULT_LISTENING = {
+  kicker: "On repeat",
+  track: "IDWTFNLWU",
+  artist: "Chavo & Pi’erre Bourne",
+  album: "Chavo’s World 3 · Prod. Pi’erre Bourne",
+  meta: "Track 6 · May 12, 2023",
+  source: "SoundCloud",
+  coverWebp: "assets/albumcover.webp",
+  coverJpg: "assets/albumcover.jpg",
+  href: "https://on.soundcloud.com/2ttj45WNIxMcYe7n9X",
+};
+const LISTENING = window.FmListening ? { ...DEFAULT_LISTENING, ...window.FmListening } : DEFAULT_LISTENING;
 
 const LANG_COLORS = {
   JavaScript: "#f1e05a",
@@ -329,17 +336,26 @@ const mount = () => {
               <div class="fm-lang-legend" data-fm-lang-legend></div>
             </a>
 
-            <div class="fm-pulse-card fm-pulse-card--music" data-fm-listening-card>
+            <a class="fm-pulse-card fm-pulse-card--music" data-fm-listening-card href="${DEFAULT_LISTENING.href}" target="_blank" rel="noopener" aria-label="Play ${DEFAULT_LISTENING.track} by ${DEFAULT_LISTENING.artist} on ${DEFAULT_LISTENING.source}" title="${DEFAULT_LISTENING.meta} — Open on ${DEFAULT_LISTENING.source}">
               <div class="fm-zune-art" data-fm-listening-art aria-hidden="true">
-                <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"/><circle cx="24" cy="24" r="5" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.8"/><circle cx="24" cy="24" r="1.5" fill="currentColor"/></svg>
+                <picture>
+                  <source srcset="${DEFAULT_LISTENING.coverWebp}" type="image/webp">
+                  <img src="${DEFAULT_LISTENING.coverJpg}" alt="Chavo’s World 3 cover" width="224" height="224" decoding="async">
+                </picture>
               </div>
               <div class="fm-zune-meta">
-                <span class="fm-pulse-card__kicker" data-fm-listening-kicker>On repeat</span>
-                <span class="fm-zune-track" data-fm-listening-track>Nothing playing right now</span>
-                <span class="fm-zune-artist" data-fm-listening-artist>YouTube Music</span>
-                <span class="fm-zune-album" data-fm-listening-album></span>
+                <div class="fm-zune-top">
+                  <span class="fm-pulse-card__kicker fm-zune-kicker" data-fm-listening-kicker>${DEFAULT_LISTENING.kicker}</span>
+                  <span class="fm-zune-source" data-fm-listening-source>${DEFAULT_LISTENING.source}</span>
+                </div>
+                <span class="fm-zune-track" data-fm-listening-track>${DEFAULT_LISTENING.track}</span>
+                <span class="fm-zune-artist" data-fm-listening-artist>${DEFAULT_LISTENING.artist}</span>
+                <span class="fm-zune-album" data-fm-listening-album>${DEFAULT_LISTENING.album}</span>
               </div>
-            </div>
+              <span class="fm-zune-play" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M9 6.5L18 12l-9 5.5z" fill="currentColor"></path></svg>
+              </span>
+            </a>
           </div>
         </section>
 
@@ -398,6 +414,7 @@ const mount = () => {
   const langLegendEl = root.querySelector("[data-fm-lang-legend]");
   const listeningCardEl = root.querySelector("[data-fm-listening-card]");
   const listeningKickerEl = root.querySelector("[data-fm-listening-kicker]");
+  const listeningSourceEl = root.querySelector("[data-fm-listening-source]");
   const listeningArtEl = root.querySelector("[data-fm-listening-art]");
   const listeningTrackEl = root.querySelector("[data-fm-listening-track]");
   const listeningArtistEl = root.querySelector("[data-fm-listening-artist]");
@@ -757,105 +774,28 @@ const mount = () => {
     fetchRepoLanguages(picked.fullName, picked.language);
   };
 
-  const loadListening = async () => {
+  const loadListening = () => {
     if (!listeningTrackEl) return;
-    const cfg = LISTENING || {};
-    const applyTrack = ({ kicker, track, artist, album, cover, href }) => {
-      if (!track || !listeningTrackEl.isConnected) return;
-      if (kicker && listeningKickerEl) listeningKickerEl.textContent = kicker;
-      listeningTrackEl.textContent = track;
-      if (listeningArtistEl) listeningArtistEl.textContent = artist || "";
-      if (listeningAlbumEl) listeningAlbumEl.textContent = album || "";
-      if (cover && /^https:\/\//.test(cover) && listeningArtEl) {
-        const img = document.createElement("img");
-        img.src = cover;
-        img.alt = album ? `${album} cover` : `${track} cover`;
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.onerror = () => img.remove();
-        listeningArtEl.replaceChildren(img);
-      }
-      if (href && /^https:\/\//.test(href) && listeningCardEl && listeningCardEl.tagName !== "A") {
-        const link = el("a", "fm-pulse-card fm-pulse-card--music");
-        link.href = href;
-        link.target = "_blank";
-        link.rel = "noopener";
-        while (listeningCardEl.firstChild) link.append(listeningCardEl.firstChild);
-        listeningCardEl.replaceWith(link);
-      }
-    };
-    if (cfg.provider === "static" && cfg.track) {
-      applyTrack({ kicker: "On repeat", track: cfg.track, artist: cfg.artist, album: cfg.album, cover: cfg.cover, href: cfg.href });
-      return;
+    const cfg = LISTENING || DEFAULT_LISTENING;
+    // Apply only explicit overrides via window.FmListening; default track renders
+    // immediately from TEMPLATE with zero network requests.
+    if (!window.FmListening) return;
+    if (cfg.kicker && listeningKickerEl) listeningKickerEl.textContent = cfg.kicker;
+    if (cfg.source && listeningSourceEl) listeningSourceEl.textContent = cfg.source;
+    if (cfg.track) listeningTrackEl.textContent = cfg.track;
+    if (cfg.artist && listeningArtistEl) listeningArtistEl.textContent = cfg.artist;
+    if (cfg.album && listeningAlbumEl) listeningAlbumEl.textContent = cfg.album;
+    if (cfg.href && /^https:\/\//.test(cfg.href) && listeningCardEl?.tagName === "A") {
+      listeningCardEl.href = cfg.href;
     }
-    if (cfg.provider === "listenbrainz" && cfg.user) {
-      try {
-        const u = encodeURIComponent(cfg.user);
-        const now = await getJSON(`https://api.listenbrainz.org/1/user/${u}/playing-now`);
-        const live = now?.payload?.listens?.[0]?.track_metadata;
-        if (live?.track_name) {
-          const mbid = live.mbid_mapping?.caa_release_mbid || live.additional_info?.release_mbid;
-          applyTrack({
-            kicker: "Listening now",
-            track: live.track_name,
-            artist: live.artist_name || "",
-            album: live.release_name || "",
-            cover: mbid ? `https://coverartarchive.org/release/${encodeURIComponent(mbid)}/front-250` : "",
-            href: `https://listenbrainz.org/user/${u}/`,
-          });
-          return;
-        }
-        const recent = await getJSON(`https://api.listenbrainz.org/1/user/${u}/listens?count=1`);
-        const prev = recent?.payload?.listens?.[0]?.track_metadata;
-        if (prev?.track_name) {
-          const mbid = prev.mbid_mapping?.caa_release_mbid || prev.additional_info?.release_mbid;
-          applyTrack({
-            kicker: "On repeat",
-            track: prev.track_name,
-            artist: prev.artist_name || "",
-            album: prev.release_name || "",
-            cover: mbid ? `https://coverartarchive.org/release/${encodeURIComponent(mbid)}/front-250` : "",
-            href: `https://listenbrainz.org/user/${u}/`,
-          });
-        }
-      } catch { /* stay in calm idle Zune state */ }
-      return;
-    }
-    if (cfg.provider === "lanyard" && cfg.userId) {
-      try {
-        const res = await getJSON(`https://api.lanyard.rest/v1/users/${encodeURIComponent(cfg.userId)}`);
-        const activities = Array.isArray(res?.data?.activities) ? res.data.activities : [];
-        const ytm = activities.find((a) => /youtube music/i.test(a.name || ""));
-        if (ytm?.details) {
-          let cover = "";
-          const rawImg = ytm.assets?.large_image || "";
-          if (rawImg.startsWith("mp:external/")) {
-            const idx = rawImg.indexOf("/https/");
-            if (idx !== -1) cover = `https://${rawImg.slice(idx + 7)}`;
-          } else if (/^https:\/\//.test(rawImg)) {
-            cover = rawImg;
-          }
-          applyTrack({
-            kicker: "Listening now",
-            track: ytm.details,
-            artist: ytm.state || "",
-            album: ytm.assets?.large_text && ytm.assets.large_text !== ytm.name ? ytm.assets.large_text : "",
-            cover,
-          });
-          return;
-        }
-        const sp = res?.data?.spotify;
-        if (sp?.song) {
-          applyTrack({
-            kicker: "Listening now",
-            track: sp.song,
-            artist: sp.artist || "",
-            album: sp.album || "",
-            cover: sp.album_art_url || "",
-            href: sp.track_id ? `https://open.spotify.com/track/${sp.track_id}` : "",
-          });
-        }
-      } catch { /* stay in calm idle Zune state */ }
+    if (cfg.cover && /^https:\/\//.test(cfg.cover) && listeningArtEl) {
+      const pic = listeningArtEl.querySelector("picture");
+      const img = document.createElement("img");
+      img.src = cfg.cover;
+      img.alt = cfg.album ? `${cfg.album} cover` : `${cfg.track || "Track"} cover`;
+      img.decoding = "async";
+      if (pic) pic.replaceWith(img);
+      else listeningArtEl.prepend(img);
     }
   };
 
