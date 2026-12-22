@@ -52,7 +52,6 @@
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const TEMPLATE = `
-    <div class="fm-app-form fm-resume" id="resume-picker" role="dialog" aria-labelledby="resume-title" hidden>
       <span class="fm-resume__morph" data-fm-resume-morph aria-hidden="true" hidden></span>
       <div class="fm-app-form__head" data-fm-resume-head>
         <div>
@@ -108,9 +107,13 @@
           <p class="fm-app-form__status" data-fm-resume-status role="status" aria-live="polite" hidden></p>
         </form>
       </div>
-    </div>
   `;
-  const el = window.FmEl;
+  const el = window.FmEl || ((tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  });
   const pdfCache = new Map();
   const pdfHrefFor = (slug) =>
     window.FmResumeView?.pdfFor
@@ -130,28 +133,21 @@
   };
 
   let mountedHost = null;
+  let cardNode = null;
+  let hydrated = false;
   let picker = null;
   let activeVariant = null;
   let closingPicker = false;
   let collapseCurrent = null;
   let cancelMorph = null;
 
-  const mount = () => {
-    const host = document.querySelector("[data-fm-resume-host]");
-    if (host && host === mountedHost && host.isConnected) return;
-    cancelMorph?.();
-    cancelMorph = null;
-    picker?.destroy?.();
-    picker = null;
-    activeVariant = null;
-    closingPicker = false;
-    collapseCurrent = null;
-    mountedHost = null;
-    if (!host) return;
-
-    mountedHost = host;
-    host.innerHTML = TEMPLATE;
-    const card = host.querySelector(".fm-resume");
+  const hydrate = () => {
+    if (hydrated || !cardNode || !cardNode.isConnected) return;
+    hydrated = true;
+    cardNode.setAttribute("role", "dialog");
+    cardNode.setAttribute("aria-labelledby", "resume-title");
+    cardNode.innerHTML = TEMPLATE;
+    const card = cardNode;
     const morph = card.querySelector("[data-fm-resume-morph]");
     const head = card.querySelector("[data-fm-resume-head]");
     const list = card.querySelector("[data-fm-resume-list]");
@@ -417,13 +413,48 @@
       node: card,
       closeSelector: "[data-fm-resume-close]",
       focusSelector: "[data-fm-resume-close]",
-      onOpen: () => { closingPicker = false; },
+      onOpen: () => {
+        closingPicker = false;
+        window.FmCards?.loadScript?.("resume-view.js").catch(() => {});
+      },
       onClose: () => {
         closingPicker = false;
         collapse({ closePaper: false, animate: false, restoreFocus: false });
       },
       inlineAnchor: (trigger) => (trigger || document.querySelector("[data-fm-resume-open]"))?.closest(".fm-intro, .fm-panel, .fm-section") || null,
     });
+  };
+
+  const mount = () => {
+    const host = document.querySelector("[data-fm-resume-host]");
+    if (host && host === mountedHost && host.isConnected) return;
+    cancelMorph?.();
+    cancelMorph = null;
+    picker?.destroy?.();
+    picker = null;
+    cardNode = null;
+    hydrated = false;
+    activeVariant = null;
+    closingPicker = false;
+    collapseCurrent = null;
+    mountedHost = null;
+    if (!host) return;
+
+    mountedHost = host;
+    // Lightweight 1-node shell keeps #resume-picker present for aria-controls
+    // while deferring hidden picker DOM nodes until first open.
+    const shell = document.createElement("div");
+    shell.className = "fm-app-form fm-resume";
+    shell.id = "resume-picker";
+    shell.hidden = true;
+    host.replaceChildren(shell);
+    cardNode = shell;
+  };
+
+  const openPicker = (trigger) => {
+    if (!cardNode || !cardNode.isConnected) mount();
+    hydrate();
+    picker?.open(trigger);
   };
 
   document.addEventListener("fm-card-close", (event) => {
@@ -437,13 +468,14 @@
 
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-fm-resume-open]");
-    if (trigger) { event.preventDefault(); picker?.open(trigger); }
+    if (trigger) { event.preventDefault(); openPicker(trigger); }
   });
 
   mount();
 
   window.FmResume = {
-    open: (trigger) => picker?.open(trigger),
+    __loaded: true,
+    open: openPicker,
     close: () => picker?.close(),
     mount,
   };

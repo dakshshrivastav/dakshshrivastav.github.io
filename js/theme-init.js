@@ -10,7 +10,7 @@
 
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === "dark" || (theme === "system" && prefersDark.matches) ? "#13141a" : "#f1f2f4";
+  if (meta) meta.content = theme === "dark" || (theme === "system" && prefersDark.matches) ? "#0a0a0c" : "#f7f7f8";
 
   // Carry the previous page's ambient palette so the orbs morph from it on
   // arrival (a smooth, longer colour transition between pages). Set before the

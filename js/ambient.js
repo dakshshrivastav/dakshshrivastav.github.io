@@ -29,8 +29,8 @@
   // Wide, low-amplitude horizontal settle with heavy damping so each arrival
   // feels like headlights / tail-lights easing across wet glass — never frantic.
   const impulse = (orb, i) => {
-    const dx = rand(4, 7.5) * sign();
-    const dy = rand(1.5, 3) * sign();
+    const dx = rand(2, 3.75) * sign();
+    const dy = rand(0.75, 1.5) * sign();
     const scale = rand(0.95, 1.07);
     orb.animate([
       { transform: `translate3d(${dx}vw, ${dy}vh, 0) scale(${scale})` },
@@ -45,7 +45,7 @@
   };
 
   const settle = () => {
-    if (reduceMotion.matches) return;
+    if (reduceMotion.matches || document.hidden) return;
     orbs.forEach(impulse);
   };
 

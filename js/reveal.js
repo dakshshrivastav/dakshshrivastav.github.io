@@ -5,8 +5,7 @@
 // fade by opacity, set directly on the blobs — no CSS vars on the host, so dense
 // children (the heatmap cells) don't recalc on every pointer move. Fine pointers
 // with motion allowed only; reduced motion and touch keep the components' flat
-// hover treatments. Loaded before dashboard.js, which attaches its panels after
-// mount; static tiles enhance on load.
+// hover and crisp :active press scale treatments.
 window.FmReveal = (() => {
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -27,41 +26,27 @@ window.FmReveal = (() => {
 
   const attach = (host, { surface = false } = {}) => {
     if (!fine.matches || reduce.matches) return;
-    if (host.querySelector(":scope > .fm-reveal")) return; // already enhanced
-    bindGeometry();
-    host.classList.add("fm-reveal-host");
+    if (host.dataset.fmReveal === "1" || host.querySelector(":scope > .fm-reveal")) return;
+    host.dataset.fmReveal = "1";
 
-    const glow = document.createElement("span");
-    glow.className = "fm-reveal";
-    glow.setAttribute("aria-hidden", "true");
-    const blob = document.createElement("span");
-    blob.className = "fm-reveal__blob";
-    glow.append(blob);
-    host.append(glow);
-
+    // Defer creating reveal overlay DOM nodes and binding move/leave listeners
+    // until the user actually hovers this element for the first time.
+    let glow = null;
+    let blob = null;
     let face = null;
     let faceBlob = null;
-    if (surface) {
-      face = document.createElement("span");
-      face.className = "fm-reveal-surface";
-      face.setAttribute("aria-hidden", "true");
-      faceBlob = document.createElement("span");
-      faceBlob.className = "fm-reveal-surface__blob";
-      face.append(faceBlob);
-      host.append(face);
-    }
-
     let rect = null;
     let raf = 0;
     let px = 0;
     let py = 0;
+
     const clearRect = () => {
       if (!host.isConnected) invalidators.delete(clearRect);
       rect = null;
     };
     const paint = () => {
       raf = 0;
-      if (reduce.matches) return;
+      if (reduce.matches || !blob) return;
       if (!rect) rect = host.getBoundingClientRect();
       const x = px - rect.left;
       const y = py - rect.top;
@@ -75,11 +60,43 @@ window.FmReveal = (() => {
       if (!raf) raf = requestAnimationFrame(paint);
     };
     const lit = (on) => {
-      glow.classList.toggle("is-lit", on);
+      if (glow) glow.classList.toggle("is-lit", on);
       if (face) face.classList.toggle("is-lit", on);
     };
+    const ensureDom = () => {
+      if (glow) return;
+      bindGeometry();
+      host.classList.add("fm-reveal-host");
+      glow = document.createElement("span");
+      glow.className = "fm-reveal";
+      glow.setAttribute("aria-hidden", "true");
+      blob = document.createElement("span");
+      blob.className = "fm-reveal__blob";
+      glow.append(blob);
+      host.append(glow);
+
+      if (surface) {
+        face = document.createElement("span");
+        face.className = "fm-reveal-surface";
+        face.setAttribute("aria-hidden", "true");
+        faceBlob = document.createElement("span");
+        faceBlob.className = "fm-reveal-surface__blob";
+        face.append(faceBlob);
+        host.append(face);
+      }
+
+      host.addEventListener("pointermove", move, { passive: true });
+      host.addEventListener("pointerleave", () => {
+        invalidators.delete(clearRect);
+        rect = null;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        lit(false);
+      });
+    };
+
     host.addEventListener("pointerenter", (event) => {
       if (reduce.matches) return;
+      ensureDom();
       rect = host.getBoundingClientRect();
       invalidators.add(clearRect);
       lit(true);
@@ -87,13 +104,6 @@ window.FmReveal = (() => {
       py = event.clientY;
       if (raf) cancelAnimationFrame(raf);
       paint();
-    });
-    host.addEventListener("pointermove", move, { passive: true });
-    host.addEventListener("pointerleave", () => {
-      invalidators.delete(clearRect);
-      rect = null;
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      lit(false);
     });
   };
 
@@ -105,7 +115,7 @@ window.FmReveal = (() => {
   return { attach, attachAll };
 })();
 
-// Static tiles (home portfolios, software links) enhance on load, with the
-// surface spotlight; résumé picker tiles use a simpler flat hover treatment,
-// and dashboard.js attaches its panels (edge only) after mount.
+// Static tiles (home portfolios, selected work cards) enhance on load with the
+// surface spotlight; résumé picker tiles keep a flat hover treatment, and
+// dashboard.js attaches its panels (edge only) after mount.
 window.FmReveal.attachAll(".fm-tile:not(.fm-resume__item), .fm-sel-card", document, { surface: true });

@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://api.github.com" crossorigin>
   <link rel="preconnect" href="https://github-contributions-api.jogruber.de" crossorigin>
-  <link rel="stylesheet" href="css/styles.css">
   <script>(()=>{let s=null;try{s=localStorage.getItem("fm-theme")}catch{}const t=["system","light","dark"].includes(s)?s:"system",r=document.documentElement;r.dataset.theme=t;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"#0a0a0c":"#f7f7f8";try{const o=r.dataset.ambient;if(o)r.dataset.ambientTarget=o;const f=sessionStorage.getItem("fm-ambient-from");if(f&&o&&f!==o)r.dataset.ambient=f}catch{}})();</script>
-  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/resumes/*"}}]},"eagerness":"moderate"}]}</script>
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/resumes/*"}}]},"eagerness":"conservative"}]}</script>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet"></noscript>
 </head>
 <body>
@@ -39,7 +39,7 @@
       </div>
     </div>
 
-    <header class="fm-stage__skyline" data-fm-card-obscure="left">
+    <header class="fm-stage__skyline" data-pano-idx="0" data-fm-card-obscure="left">
       <h1 class="fm-stage__title">daksh shrivastav</h1>
       <a class="fm-stage__title-hint" href="lab.html" aria-label="Open Lab — homelab, teardowns and systems notes">lab</a>
       <a class="fm-stage__title-hint" href="personal.html" aria-label="Open Personal — photography, music and hobbies">personal</a>
@@ -62,15 +62,17 @@
           </div>
         </div>
 
-        <div data-fm-contact-host></div>
-        <div data-fm-resume-host></div>
-
         <div class="fm-stage__writing" data-fm-card-obscure="left">
           <div class="fm-live__subhead">
             <h3 class="fm-live__title" id="fm-dash-writing">Writing</h3>
             <a class="fm-live__all" href="blog.html">All posts<span aria-hidden="true"> →</span></a>
           </div>
-          <div class="fm-posts fm-stage__writing-list" data-fm-posts-external aria-labelledby="fm-dash-writing"></div>
+          <div class="fm-posts fm-stage__writing-list" data-fm-posts-external aria-labelledby="fm-dash-writing">
+            <div class="fm-writing-empty">
+              <p class="fm-writing-empty__lead">First notes in progress.</p>
+              <p class="fm-caption fm-writing-empty__sub">Short essays on interfaces, fintech systems, and hardware builds will live here as they ship.</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -112,6 +114,9 @@
       </aside>
     </div>
 
+    <div data-fm-contact-host></div>
+    <div data-fm-resume-host></div>
+
     <footer class="fm-stage__foot" data-fm-card-obscure="left">
       <span class="fm-caption">© 2026 Daksh Shrivastav</span>
     </footer>
@@ -119,17 +124,13 @@
 
   <div data-fm-resume-view-host></div>
 
-  <script src="js/theme-control.js" defer></script>
-  <script src="js/cards.js" defer></script>
-  <script src="js/dom.js" defer></script>
-  <script src="js/contact-form.js" defer></script>
-  <script src="js/resume.js" defer></script>
-  <script src="js/resume-view.js" defer></script>
-  <script src="js/transitions.js" defer></script>
-  <script src="js/ambient.js" defer></script>
   <script src="js/posts.js" defer></script>
-  <script src="js/reveal.js" defer></script>
   <script src="js/github-snapshot.js" defer></script>
   <script src="js/dashboard.js" defer></script>
+  <script src="js/theme-control.js" defer></script>
+  <script src="js/cards.js" defer></script>
+  <script src="js/transitions.js" defer></script>
+  <script src="js/ambient.js" defer></script>
+  <script src="js/reveal.js" defer></script>
 </body>
 </html>

@@ -13,14 +13,13 @@
 // asset folder); file:// blocks fetch → plain src. A definite 404 shows what
 // to drop in and reports "missing" back to the picker.
 (() => {
-  const host = document.querySelector("[data-fm-resume-view-host]");
-  if (!host) return;
-  const inline = window.matchMedia("(max-width: 959.98px)");
+  const inline = window.matchMedia("(max-width: 1023.98px)");
   const finePointer = window.matchMedia("(pointer: fine)");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const fileFor = (slug) => `resumes/daksh-shrivastav-${slug}.html`;
   const pdfFor = (slug) => `resumes/daksh-shrivastav-${slug}.pdf`;
+  const GOOGLE_INTER_LINK = '<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,200..600&display=swap" rel="stylesheet">';
   const htmlCache = new Map(); // href -> Promise<{ state, text? }>
   // Single cached GET: distinguishes a definite 404 ("missing"), fetchable HTML
   // ("html"), and blocked/file:// requests ("opaque" — fall back to plain src).
@@ -62,9 +61,6 @@
       <div class="fm-resume-view__sheet" data-fm-view-sheet tabindex="0" role="document"></div>
     </div>
   `;
-  host.insertAdjacentHTML("beforeend", TEMPLATE);
-  const card = host.querySelector(".fm-resume-view");
-  const sheet = card.querySelector("[data-fm-view-sheet]");
 
   const el = window.FmEl;
 
@@ -79,11 +75,17 @@
   const OVERSCROLL_MAX = 44;
   const scroll = { t: 0, target: 0, max: 0 };
   const wiredWindows = new WeakSet();
+  let mountedHost = null;
+  let card = null;
+  let sheet = null;
+  let shell = null;
+  let teardownMount = null;
   let frame = null;
   let observer = null;
   let layoutRaf = 0;
   let glideRaf = 0;
   let settleTimer = 0;
+  let seq = 0;
 
   const useResistance = () => !inline.matches && finePointer.matches && !reduceMotion.matches;
 
@@ -97,24 +99,13 @@
     if (layoutRaf) { cancelAnimationFrame(layoutRaf); layoutRaf = 0; }
     observer?.disconnect();
     observer = null;
-    sheet.style.transform = "";
+    if (sheet) sheet.style.transform = "";
     if (frame) frame.style.transform = "";
     frame = null;
     scroll.t = 0;
     scroll.target = 0;
     scroll.max = 0;
   };
-
-  const shell = window.FmCards.create({
-    id: "resume-view",
-    area: "left",
-    node: card,
-    focusSelector: "[data-fm-view-sheet]",
-    closeAnimation: "fm-paper-out",
-    onClose: cleanup,
-    // Inline: the sheet unfolds right below the picker card it came from.
-    inlineAnchor: (trigger) => trigger?.closest(".fm-app-form") || document.getElementById("resume-picker"),
-  });
 
   const paint = () => {
     // Split: the whole paper (border included) moves, clipped only by the
@@ -271,41 +262,89 @@
   };
 
   const scheduleLayout = () => {
-    if (card.hidden || layoutRaf) return;
+    if (!card || card.hidden || layoutRaf) return;
     layoutRaf = requestAnimationFrame(() => {
       layoutRaf = 0;
       layout();
     });
   };
 
-  card.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    nudgeWheel(dy);
-  }, { passive: false });
-  let drag = null;
-  sheet.addEventListener("pointerdown", (e) => {
-    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-    drag = { y: e.clientY, t: scroll.target };
-    sheet.setPointerCapture(e.pointerId);
-  });
-  sheet.addEventListener("pointermove", (e) => {
-    if (drag) setT(drag.t + (e.clientY - drag.y), { resist: true });
-  });
-  const endDrag = () => { if (drag) { drag = null; snapBackBounds(); } };
-  sheet.addEventListener("pointerup", endDrag);
-  sheet.addEventListener("pointercancel", endDrag);
-  sheet.addEventListener("keydown", handleKey);
-  window.addEventListener("resize", scheduleLayout, { passive: true });
+  const mount = () => {
+    const host = document.querySelector("[data-fm-resume-view-host]");
+    if (host && host === mountedHost && host.isConnected) return;
+    teardownMount?.();
+    teardownMount = null;
+    mountedHost = null;
+    if (!host) return;
+
+    mountedHost = host;
+    host.innerHTML = TEMPLATE;
+    card = host.querySelector(".fm-resume-view");
+    sheet = card.querySelector("[data-fm-view-sheet]");
+    shell = window.FmCards.create({
+      id: "resume-view",
+      area: "left",
+      node: card,
+      focusSelector: "[data-fm-view-sheet]",
+      closeAnimation: "fm-paper-out",
+      onClose: cleanup,
+      // Inline: the sheet unfolds right below the picker card it came from.
+      inlineAnchor: (trigger) => trigger?.closest(".fm-app-form") || document.getElementById("resume-picker"),
+    });
+
+    const onWheel = (e) => {
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      nudgeWheel(dy);
+    };
+    let drag = null;
+    const onPointerDown = (e) => {
+      if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      drag = { y: e.clientY, t: scroll.target };
+      sheet.setPointerCapture(e.pointerId);
+    };
+    const onPointerMove = (e) => {
+      if (drag) setT(drag.t + (e.clientY - drag.y), { resist: true });
+    };
+    const endDrag = () => { if (drag) { drag = null; snapBackBounds(); } };
+
+    card.addEventListener("wheel", onWheel, { passive: false });
+    sheet.addEventListener("pointerdown", onPointerDown);
+    sheet.addEventListener("pointermove", onPointerMove);
+    sheet.addEventListener("pointerup", endDrag);
+    sheet.addEventListener("pointercancel", endDrag);
+    sheet.addEventListener("keydown", handleKey);
+    window.addEventListener("resize", scheduleLayout, { passive: true });
+
+    const localCard = card;
+    const localSheet = sheet;
+    const localShell = shell;
+    teardownMount = () => {
+      seq++;
+      cleanup();
+      localCard.removeEventListener("wheel", onWheel);
+      localSheet.removeEventListener("pointerdown", onPointerDown);
+      localSheet.removeEventListener("pointermove", onPointerMove);
+      localSheet.removeEventListener("pointerup", endDrag);
+      localSheet.removeEventListener("pointercancel", endDrag);
+      localSheet.removeEventListener("keydown", handleKey);
+      window.removeEventListener("resize", scheduleLayout);
+      localShell.destroy?.();
+      card = null;
+      sheet = null;
+      shell = null;
+    };
+  };
 
   // Closing the right-hand picker (via [×] or another right card opening)
   // must also close the chrome-free paper so it is never stranded.
   document.addEventListener("fm-card-close", (event) => {
-    if (event.detail?.id === "resume" && !card.hidden) shell.close();
+    if (event.detail?.id === "resume" && card && !card.hidden) shell?.close?.();
   });
 
-  let seq = 0;
   const openView = async (variant, trigger) => {
+    if (!card || !card.isConnected) mount();
+    if (!card || !sheet || !shell) return;
     const gen = ++seq;
     cleanup();
     card.setAttribute("aria-label", `${variant.role} résumé`);
@@ -334,9 +373,13 @@
     if (result.state === "html") {
       const base = href.slice(0, href.lastIndexOf("/") + 1);
       const inject = `<base href="${base}">${PAPER_CSS}`;
-      const text = /<head[^>]*>/i.test(result.text)
-        ? result.text.replace(/<head[^>]*>/i, (m) => m + inject)
-        : inject + result.text;
+      const cleanHtml = result.text.replace(
+        /<link\b[^>]*href=["']\.\/[^"']*Resume_files\/css2["'][^>]*>/i,
+        GOOGLE_INTER_LINK,
+      );
+      const text = /<head[^>]*>/i.test(cleanHtml)
+        ? cleanHtml.replace(/<head[^>]*>/i, (m) => m + inject)
+        : inject + cleanHtml;
       frame.srcdoc = text;
       frame.style.pointerEvents = "";
     } else {
@@ -348,5 +391,24 @@
     layout();
   };
 
-  window.FmResumeView = { open: openView, close: shell.close, fileFor, pdfFor, prefetch };
+  // Mount lazily on first openView() rather than at initial page load; keep
+  // teardown on SPA mount() when leaving a host.
+  const resetHost = () => {
+    const host = document.querySelector("[data-fm-resume-view-host]");
+    if (!host || (mountedHost && host !== mountedHost)) {
+      teardownMount?.();
+      teardownMount = null;
+      mountedHost = null;
+    }
+  };
+
+  window.FmResumeView = {
+    __loaded: true,
+    open: openView,
+    close: () => shell?.close?.(),
+    fileFor,
+    pdfFor,
+    prefetch,
+    mount: resetHost,
+  };
 })();

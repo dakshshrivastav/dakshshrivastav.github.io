@@ -25,7 +25,6 @@
     twitterBlueskyOverlap: `<svg class="fm-social__icon-overlap" viewBox="0 0 36 36" aria-hidden="true"><path d="${TWITTER_BIRD_D}" transform="scale(0.9167)"/><path class="fm-overlap-outline" d="${TWITTER_BIRD_D}" transform="scale(0.9167)"/><path class="fm-overlap-halo" d="${BLUESKY_D}" transform="translate(9 9) scale(0.9167)"/><path d="${BLUESKY_D}" transform="translate(9 9) scale(0.9167)"/><path class="fm-overlap-outline" d="${BLUESKY_D}" transform="translate(9 9) scale(0.9167)"/></svg>`,
   };
   const TEMPLATE = `
-    <form class="fm-app-form" id="contact-form" action="#" method="post" hidden>
       <div class="fm-app-form__head">
         <div>
           <h3 class="fm-app-form__title">Send a message</h3>
@@ -78,10 +77,10 @@
           <div class="fm-contact-aside__block">
             <span class="fm-contact-aside__kicker">Quick topics</span>
             <div class="fm-contact-chips">
-              <button class="fm-contact-chip" type="button" data-fm-reason="Hiring or working together">Hiring / role</button>
-              <button class="fm-contact-chip" type="button" data-fm-reason="Project or collaboration">Project collab</button>
-              <button class="fm-contact-chip" type="button" data-fm-reason="Feedback">Feedback</button>
-              <button class="fm-contact-chip" type="button" data-fm-reason="Just saying hi">Saying hi</button>
+              <button class="fm-contact-chip" type="button" data-fm-reason="Hiring or working together" aria-pressed="false">Hiring / role</button>
+              <button class="fm-contact-chip" type="button" data-fm-reason="Project or collaboration" aria-pressed="false">Project collab</button>
+              <button class="fm-contact-chip" type="button" data-fm-reason="Feedback" aria-pressed="false">Feedback</button>
+              <button class="fm-contact-chip" type="button" data-fm-reason="Just saying hi" aria-pressed="false">Saying hi</button>
             </div>
           </div>
           <div class="fm-contact-aside__block">
@@ -129,25 +128,17 @@
         <button class="fm-btn" type="button" data-fm-app-form-close>Cancel</button>
       </div>
       <p class="fm-app-form__status" data-fm-app-status role="status" aria-live="polite" hidden></p>
-    </form>
   `;
 
   let mountedHost = null;
   let form = null;
   let card = null;
+  let hydrated = false;
 
-  const mount = () => {
-    const host = document.querySelector("[data-fm-contact-host]");
-    if (host && host === mountedHost && host.isConnected) return;
-    card?.destroy?.();
-    card = null;
-    form = null;
-    mountedHost = null;
-    if (!host) return;
-
-    mountedHost = host;
-    host.innerHTML = TEMPLATE;
-    form = host.querySelector(".fm-app-form");
+  const hydrate = () => {
+    if (hydrated || !form || !form.isConnected) return;
+    hydrated = true;
+    form.innerHTML = TEMPLATE;
     const submit = form.querySelector('[type="submit"]');
     const status = form.querySelector("[data-fm-app-status]");
     const reasonSelect = form.querySelector('select[name="reason"]');
@@ -156,7 +147,11 @@
     let lastTemplate = "";
     const syncChips = () => {
       const val = reasonSelect?.value || "";
-      chips.forEach((chip) => chip.classList.toggle("is-active", chip.dataset.fmReason === val));
+      chips.forEach((chip) => {
+        const active = chip.dataset.fmReason === val;
+        chip.classList.toggle("is-active", active);
+        chip.setAttribute("aria-pressed", String(active));
+      });
     };
     chips.forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -196,6 +191,9 @@
         }
         syncChips();
       },
+      inlineAnchor: (trigger) =>
+        (trigger || document.querySelector('[data-fm-app-open="contact-form"]'))
+          ?.closest(".fm-intro, .fm-panel, .fm-section") || null,
     });
 
     const showStatus = (state, text) => {
@@ -222,6 +220,8 @@
       try {
         await send(payload);
         current.reset();
+        lastTemplate = "";
+        syncChips();
         showStatus("success", "Message sent. Thank you!");
       } catch {
         showStatus("error", "Couldn’t confirm delivery. Please try again.");
@@ -229,6 +229,35 @@
         submit.disabled = false;
       }
     });
+  };
+
+  const mount = () => {
+    const host = document.querySelector("[data-fm-contact-host]");
+    if (host && host === mountedHost && host.isConnected) return;
+    card?.destroy?.();
+    card = null;
+    form = null;
+    hydrated = false;
+    mountedHost = null;
+    if (!host) return;
+
+    mountedHost = host;
+    // Lightweight 1-node shell keeps #contact-form present for aria-controls
+    // while deferring hidden form DOM nodes until first open.
+    const shell = document.createElement("form");
+    shell.className = "fm-app-form";
+    shell.id = "contact-form";
+    shell.action = "#";
+    shell.method = "post";
+    shell.hidden = true;
+    host.replaceChildren(shell);
+    form = shell;
+  };
+
+  const openForm = (trigger) => {
+    if (!form || !form.isConnected) mount();
+    hydrate();
+    card?.open(trigger);
   };
 
   const send = async (payload) => {
@@ -245,16 +274,17 @@
   // Delegated triggers so SPA-swapped pages work without rebinding listeners.
   document.addEventListener("click", (event) => {
     const btn = event.target.closest?.('[data-fm-app-open="contact-form"]');
-    if (btn) { card?.open(btn); return; }
+    if (btn) { openForm(btn); return; }
     const link = event.target.closest?.("[data-fm-contact-link]");
-    if (link) { event.preventDefault(); card?.open(link); }
+    if (link) { event.preventDefault(); openForm(link); }
   });
 
   mount();
 
   // Public API so the component can be opened independently from anywhere.
   window.FmContactForm = {
-    open: (trigger) => card?.open(trigger),
+    __loaded: true,
+    open: openForm,
     close: () => card?.close(),
     mount,
     send,

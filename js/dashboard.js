@@ -33,7 +33,7 @@ const FETCH_TIMEOUT = 8000;
 const DAY = 86400000;
 const BLOG_URL = "blog.html";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const inline = window.matchMedia("(max-width: 1099.98px)");
+const inline = window.matchMedia("(max-width: 1023.98px)");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // Optional live music / presence config for the Zune-style "On repeat" tile
@@ -58,6 +58,7 @@ const LANG_COLORS = {
   Swift: "#f05138",
   Java: "#b07219",
   Kotlin: "#a97bff",
+  Dart: "#00b4ab",
   Vue: "#41b883",
   Svelte: "#ff3e00",
   Astro: "#ff5a03",
@@ -119,15 +120,59 @@ const readCache = () => {
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 };
+// Slim API responses down to only the fields the dashboard reads before
+// persisting to localStorage (~200 KB raw -> ~10 KB cached) so returning
+// visits never pay to synchronously JSON.parse hundreds of KB on startup.
+const compactContrib = (contrib) => {
+  if (!contrib || !Array.isArray(contrib.contributions)) return null;
+  const years = Array.isArray(contrib.years)
+    ? contrib.years
+    : [...new Set(contrib.contributions.map((c) => c.date?.slice(0, 4)).filter(Boolean))].sort().reverse();
+  const nonZero = contrib.contributions
+    .filter((c) => c && c.count > 0)
+    .map((c) => ({ date: c.date, count: c.count, level: c.level }));
+  return { years, contributions: nonZero };
+};
+const compactEvents = (events) => {
+  if (!Array.isArray(events)) return null;
+  return events.map((ev) => ({
+    created_at: ev.created_at || "",
+    type: ev.type || "",
+    repo: ev.repo?.name ? { name: ev.repo.name } : undefined,
+  }));
+};
+const compactRepos = (repos) => {
+  if (!Array.isArray(repos)) return null;
+  return repos.map((r) => ({
+    name: r.name || "",
+    full_name: r.full_name || "",
+    html_url: r.html_url || "",
+    stargazers_count: r.stargazers_count || 0,
+    fork: Boolean(r.fork),
+    pushed_at: r.pushed_at || "",
+    updated_at: r.updated_at || "",
+    language: r.language || "",
+  }));
+};
+const cacheFingerprint = (entry) => {
+  if (!entry) return "";
+  try {
+    return JSON.stringify({
+      contrib: entry.contrib,
+      events: entry.events,
+      repos: entry.repos,
+    });
+  } catch { return ""; }
+};
 // Merge fresh results over whatever is stored: a failed fetch (null piece)
 // must never overwrite a previously good piece with nothing.
-const writeCache = (contrib, events, repos) => {
-  const prev = readCache() || {};
+const writeCache = (contrib, events, repos, existing = null) => {
+  const prev = existing || readCache() || {};
   const entry = {
     ts: Date.now(),
-    contrib: contrib ?? prev.contrib ?? null,
-    events: events ?? prev.events ?? null,
-    repos: repos ?? prev.repos ?? null,
+    contrib: compactContrib(contrib) ?? compactContrib(prev.contrib) ?? null,
+    events: compactEvents(events) ?? compactEvents(prev.events) ?? null,
+    repos: compactRepos(repos) ?? compactRepos(prev.repos) ?? null,
   };
   entry.ttl = entry.contrib && entry.events && entry.repos ? CACHE_TTL : PARTIAL_CACHE_TTL;
   const hasAny = entry.contrib || entry.events || entry.repos;
@@ -142,27 +187,37 @@ const writeCache = (contrib, events, repos) => {
 // placeholders rather than throwing.
 const snapshot = () => window.FmGithubSnapshot || null;
 
-let prefetchedData = readCache();
+let rawCache = readCache();
 let prefetchedPromise = null;
-const getCachedData = () => {
-  if (isFresh(prefetchedData)) return prefetchedData;
-  prefetchedData = null;
-  return null;
-};
-const ensureFetch = () => {
-  const cached = getCachedData();
-  if (cached) return Promise.resolve(cached);
+const getFreshCache = () => (isFresh(rawCache) ? rawCache : null);
+const hasAnyCache = (entry) => Boolean(entry && (entry.contrib || entry.events || entry.repos));
+const ensureFetch = ({ force = false } = {}) => {
+  const fresh = getFreshCache();
+  if (!force && fresh) return Promise.resolve(fresh);
   if (!prefetchedPromise) {
     // Repos with proxy fallback: api.github.com 403s (rate limit) are the
     // common case on shared egress IPs, and ungh.cc has its own quota/cache.
-    // Mapped to the REST shape ({stargazers_count}) renderStats consumes.
+    // Mapped to the REST shape renderStats/renderRecentProject consume.
     const fetchRepos = async () => {
       try {
         return await getJSON(`${API}/repos?per_page=100&sort=updated`);
       } catch {
         const data = await getJSON(UNGH_REPOS_API);
         if (!Array.isArray(data?.repos)) throw new Error("ungh repos shape");
-        return data.repos.map((r) => ({ name: r.repo, stargazers_count: r.stars || 0 }));
+        return data.repos.map((r) => {
+          const fullName = r.repo || (r.name ? `${USER}/${r.name}` : "");
+          const shortName = r.name || (fullName.includes("/") ? fullName.split("/")[1] : fullName);
+          return {
+            name: shortName,
+            full_name: fullName,
+            html_url: fullName ? `https://github.com/${fullName}` : "",
+            stargazers_count: r.stars || 0,
+            fork: Boolean(r.fork),
+            pushed_at: r.pushedAt || r.updatedAt || "",
+            updated_at: r.updatedAt || "",
+            language: r.language || "",
+          };
+        });
       }
     };
     prefetchedPromise = Promise.allSettled([
@@ -176,8 +231,8 @@ const ensureFetch = () => {
       prefetchedPromise = null;
       // writeCache merges over any stored pieces, so `entry` may hold stale
       // good data for pieces whose fresh fetch just failed — render that.
-      const entry = writeCache(contrib, events, repos);
-      prefetchedData = entry.contrib || entry.events || entry.repos ? entry : null;
+      const entry = writeCache(contrib, events, repos, rawCache);
+      rawCache = hasAnyCache(entry) ? entry : null;
       return entry;
     });
   }
@@ -349,7 +404,12 @@ const mount = () => {
   const socialsEl = root.querySelector("[data-fm-socials]");
   const yearSelect = root.querySelector("[data-fm-year]");
 
-  const el = window.FmEl;
+  const el = window.FmEl || (window.FmEl = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  });
 
   // Re-trigger the settle-in rise on regions whose content just changed
   // (skeleton → data, year switch) with a single shared reflow.
@@ -368,11 +428,14 @@ const mount = () => {
 
   // ---- heatmap (one full calendar year; always scaled to fit the panel) ----
   let allContribs = [];
+  let contribYears = [];
   let currentYear = String(new Date().getFullYear());
+  let monthLayoutRaf = 0;
 
   // Hide month labels that would overlap their neighbour at narrow widths.
   // Batch all layout reads before writing visibility to avoid layout thrashing.
   const layoutMonthLabels = () => {
+    if (!monthsEl.isConnected) return;
     const labels = [...monthsEl.children].filter((s) => s.textContent);
     const rects = labels.map((lab) => lab.getBoundingClientRect());
     let lastRight = -Infinity;
@@ -382,8 +445,15 @@ const mount = () => {
       else { lab.style.visibility = "hidden"; }
     });
   };
+  const scheduleMonthLabels = () => {
+    if (monthLayoutRaf) cancelAnimationFrame(monthLayoutRaf);
+    monthLayoutRaf = requestAnimationFrame(() => {
+      monthLayoutRaf = 0;
+      if (gen === mountGen) layoutMonthLabels();
+    });
+  };
 
-  const renderHeatmap = (year, contribs, total) => {
+  const renderHeatmap = (year, contribs, total, { animate = true } = {}) => {
     const map = new Map(contribs.map((c) => [c.date, c]));
     const y = Number(year);
     const jan1 = startOfDay(new Date(y, 0, 1));
@@ -438,18 +508,18 @@ const mount = () => {
     cellsEl.style.gridTemplateColumns = cols;
     monthsEl.style.gridTemplateColumns = cols;
     totalEl.textContent = String(total);
-    layoutMonthLabels();
-    settle(statsEl, chartEl);
+    scheduleMonthLabels();
+    if (animate) settle(statsEl, chartEl);
   };
 
-  const renderYear = (year) => {
+  const renderYear = (year, opts) => {
     currentYear = year;
     const yc = allContribs.filter((c) => c.date.slice(0, 4) === String(year));
-    renderHeatmap(year, yc, yc.reduce((s, c) => s + c.count, 0));
+    renderHeatmap(year, yc, yc.reduce((s, c) => s + c.count, 0), opts);
   };
 
   const setupYears = () => {
-    const years = [...new Set(allContribs.map((c) => c.date.slice(0, 4)))].sort().reverse();
+    const years = [...new Set([...contribYears, ...allContribs.map((c) => c.date.slice(0, 4))])].sort().reverse();
     if (years.length === 0) years.push(String(new Date().getFullYear()));
     const frag = document.createDocumentFragment();
     for (const yr of years) {
@@ -467,16 +537,17 @@ const mount = () => {
   let resizeTimer;
   const onResize = () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layoutMonthLabels, 150);
+    resizeTimer = setTimeout(scheduleMonthLabels, 150);
   };
   const onInlineChange = () => {
     place();
-    layoutMonthLabels();
+    scheduleMonthLabels();
   };
   window.addEventListener("resize", onResize, { passive: true });
   inline.addEventListener?.("change", onInlineChange);
   teardown = () => {
     clearTimeout(resizeTimer);
+    if (monthLayoutRaf) { cancelAnimationFrame(monthLayoutRaf); monthLayoutRaf = 0; }
     window.removeEventListener("resize", onResize);
     inline.removeEventListener?.("change", onInlineChange);
   };
@@ -508,7 +579,7 @@ const mount = () => {
 
   // "Contributed to <top 3> and N other repositories" from ranked full names
   // ("owner/repo"). Shared by the live events path and the snapshot fallback.
-  const renderContributed = (names) => {
+  const renderContributed = (names, { animate = true } = {}) => {
     const frag = document.createDocumentFragment();
     frag.append(el("span", null, "Contributed to "));
     const top = names.slice(0, 3);
@@ -523,10 +594,10 @@ const mount = () => {
     const rest = names.length - top.length;
     if (rest > 0) frag.append(el("span", null, ` and ${rest} other repositor${rest === 1 ? "y" : "ies"}`));
     reposEl.replaceChildren(frag);
-    settle(reposEl);
+    if (animate) settle(reposEl);
   };
 
-  const renderRepos = (events) => {
+  const renderRepos = (events, opts) => {
     let names = [];
     if (events && events.length) {
       const counts = new Map();
@@ -540,7 +611,7 @@ const mount = () => {
     // fall back to the bundled snapshot instead of blanking the line.
     if (names.length === 0) names = snapshot()?.contributed || [];
     if (names.length === 0) { reposEl.replaceChildren(); return; }
-    renderContributed(names);
+    renderContributed(names, opts);
   };
 
   const renderStats = (repos) => {
@@ -603,25 +674,29 @@ const mount = () => {
 
   const fetchRepoLanguages = async (fullName, primaryLang) => {
     const langCacheKey = `fm-gh-langs:${fullName}`;
+    let cachedData = null;
+    let cachedFp = "";
     try {
       const raw = localStorage.getItem(langCacheKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed?.data && Date.now() - parsed.ts <= CACHE_TTL) {
-          renderLanguages(parsed.data);
-          return;
+        if (parsed?.data) {
+          cachedData = parsed.data;
+          cachedFp = JSON.stringify(parsed.data);
+          renderLanguages(cachedData);
+          if (typeof parsed.ts === "number" && Date.now() - parsed.ts <= CACHE_TTL) return;
         }
       }
     } catch { /* ignore */ }
-    if (primaryLang) renderLanguages({ [primaryLang]: 1 });
+    if (!cachedData && primaryLang) renderLanguages({ [primaryLang]: 1 });
     try {
       const map = await getJSON(`https://api.github.com/repos/${fullName}/languages`);
       if (gen !== mountGen || !langBarEl?.isConnected) return;
       if (map && Object.keys(map).length) {
         try { localStorage.setItem(langCacheKey, JSON.stringify({ ts: Date.now(), data: map })); } catch { /* ignore */ }
-        renderLanguages(map);
+        if (JSON.stringify(map) !== cachedFp) renderLanguages(map);
       }
-    } catch { /* keep primaryLang fallback */ }
+    } catch { /* keep cached or primaryLang fallback */ }
   };
 
   const renderRecentProject = (repos, events) => {
@@ -785,6 +860,7 @@ const mount = () => {
     if (!postsEl) return;
     const posts = Array.isArray(window.FmPosts) ? window.FmPosts : [];
     if (posts.length === 0) {
+      if (postsEl.querySelector(".fm-writing-empty")) return;
       const wrap = el("div", "fm-writing-empty");
       wrap.append(
         el("p", "fm-writing-empty__lead", "First notes in progress."),
@@ -859,41 +935,52 @@ const mount = () => {
   };
   const showSkeleton = () => chartMessage(el("div", "fm-skeleton fm-contrib__skeleton"));
 
-  const render = (contrib, events, repos) => {
-    allContribs = contrib && Array.isArray(contrib.contributions) && contrib.contributions.length
+  const render = (contrib, events, repos, { animate = true } = {}) => {
+    const hasContrib = Boolean(contrib && Array.isArray(contrib.contributions) && (contrib.contributions.length || contrib.years?.length));
+    contribYears = hasContrib && Array.isArray(contrib.years) ? contrib.years : [];
+    allContribs = hasContrib
       ? contrib.contributions
       : contribsFromEvents(events);
-    if (allContribs.length === 0) {
+    if (allContribs.length === 0 && contribYears.length === 0) {
       chartMessage(el("p", "fm-note", "Contribution graph unavailable — view it on GitHub."));
       totalEl.textContent = "—";
       yearSelect.replaceChildren();
-      settle(chartEl);
+      if (animate) settle(chartEl);
     } else {
       setupYears();
-      renderYear(currentYear);
+      renderYear(currentYear, { animate });
     }
-    renderRepos(events);
+    renderRepos(events, { animate });
     renderStats(repos);
     renderRecentProject(repos, events);
   };
 
   const load = async () => {
-    const cached = getCachedData();
-    if (cached) { render(cached.contrib, cached.events, cached.repos); return; }
+    const fresh = getFreshCache();
+    if (fresh) {
+      render(fresh.contrib, fresh.events, fresh.repos, { animate: false });
+      return;
+    }
+    if (hasAnyCache(rawCache)) {
+      const prevFp = cacheFingerprint(rawCache);
+      render(rawCache.contrib, rawCache.events, rawCache.repos, { animate: false });
+      const data = await ensureFetch({ force: true });
+      if (gen !== mountGen) return;
+      if (cacheFingerprint(data) !== prevFp) {
+        render(data.contrib, data.events, data.repos, { animate: true });
+      }
+      return;
+    }
     showSkeleton();
     const data = await ensureFetch();
     if (gen !== mountGen) return;
-    render(data.contrib, data.events, data.repos);
+    render(data.contrib, data.events, data.repos, { animate: true });
   };
 
   renderPosts();
   renderSocials();
   loadListening();
   load();
-  // Cursor-following reveal highlight on the panels, via the shared FmReveal
-  // module (js/reveal.js, loaded first). Falls back to the kit's flat hover
-  // shift if the module is absent or motion/pointer gating excludes it.
-  window.FmReveal?.attachAll(".fm-dashboard__panels > .fm-panel", root);
 };
 
 mount();

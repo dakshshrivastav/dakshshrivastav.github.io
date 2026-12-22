@@ -4,6 +4,7 @@
 (() => {
   const EASE_OUT = "cubic-bezier(0.1, 0.9, 0.2, 1)";
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const desktopStage = window.matchMedia("(min-width: 1024px)");
 
   let mountedStage = null;
   let cleanup = null;
@@ -49,12 +50,13 @@
       toggle.setAttribute("aria-expanded", String(isOpen));
       toggle.textContent = isOpen ? "← Back to personal" : "Expand gallery →";
       if (aside) aside.inert = isOpen;
-      if (spokes) spokes.inert = isOpen;
+      if (spokes) spokes.inert = isOpen && desktopStage.matches;
 
       if (!reduceMotion.matches) {
+        // Batch all post-swap layout reads before cancelling/starting animations.
+        const lastRects = cards.map((card) => ({ card, last: card.getBoundingClientRect() }));
         let extraIndex = 0;
-        cards.forEach((card) => {
-          const last = card.getBoundingClientRect();
+        lastRects.forEach(({ card, last }) => {
           if (last.width <= 0 || last.height <= 0) return;
           const first = firstRects.get(card);
           card.getAnimations().forEach((a) => a.cancel());
@@ -104,17 +106,22 @@
     const onCardOpen = () => {
       if (isOpen) setOpen(false);
     };
+    const onDesktopChange = () => {
+      if (spokes) spokes.inert = isOpen && desktopStage.matches;
+    };
 
     toggle.addEventListener("click", onToggle);
     cards.forEach((card) => card.addEventListener("click", onCardClick));
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("fm-card-open", onCardOpen);
+    desktopStage.addEventListener?.("change", onDesktopChange);
 
     cleanup = () => {
       toggle.removeEventListener("click", onToggle);
       cards.forEach((card) => card.removeEventListener("click", onCardClick));
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("fm-card-open", onCardOpen);
+      desktopStage.removeEventListener?.("change", onDesktopChange);
     };
   };
 

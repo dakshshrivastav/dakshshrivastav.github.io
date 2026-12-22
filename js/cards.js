@@ -13,10 +13,48 @@
 // component only supplies its markup, its close/focus selectors and any
 // per-open work. Loaded on every page that mounts a card.
 (() => {
+  window.FmEl ||= (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
   const open = new Map(); // id -> { area, close } (insertion order = recency)
+  const visibleIds = new Set(); // tracks cards visibly open until finishClose/forceClose
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const inline = window.matchMedia("(max-width: 959.98px)");
+  const inline = window.matchMedia("(max-width: 1023.98px)");
   const rootStyle = document.documentElement.style;
+  const scriptBase = (() => {
+    try { return new URL("./", document.currentScript?.src || window.location.href).href; }
+    catch { return ""; }
+  })();
+  const scriptLoads = new Map();
+  const canPrefetch = () => {
+    const conn = navigator.connection;
+    return !(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || "")));
+  };
+  const loadScript = (filename) => {
+    if (!scriptBase) return Promise.resolve();
+    const url = new URL(filename, scriptBase).href;
+    let pending = scriptLoads.get(url);
+    if (!pending) {
+      pending = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = url;
+        s.async = false;
+        s.onload = () => resolve();
+        s.onerror = () => { scriptLoads.delete(url); reject(new Error(url)); };
+        document.body.append(s);
+      });
+      scriptLoads.set(url, pending);
+    }
+    return pending;
+  };
+  const syncBodyClasses = () => {
+    document.body.classList.toggle("fm-resume-backdrop", open.has("resume-view"));
+    document.body.classList.toggle("fm-resume-picker-open", visibleIds.has("resume"));
+    document.body.classList.toggle("fm-resume-view-open", visibleIds.has("resume-view"));
+  };
 
   const clearAreaBounds = () => {
     rootStyle.removeProperty("--fm-card-top");
@@ -116,8 +154,10 @@
   const reset = () => {
     for (const entry of [...open.values()]) entry.forceClose?.();
     open.clear();
+    visibleIds.clear();
     document.body.style.overflowAnchor = "";
     clearAreaBounds();
+    syncBodyClasses();
     syncInert();
   };
 
@@ -153,9 +193,11 @@
       cancelPendingClose?.();
       cancelPendingClose = null;
       open.delete(id);
+      visibleIds.delete(id);
       setExpanded("false");
       node.hidden = true;
       node.classList.remove("is-opening", "is-closing");
+      syncBodyClasses();
       place();
       onClose?.();
     };
@@ -163,8 +205,10 @@
       cancelPendingClose?.();
       cancelPendingClose = null;
       const collapse = () => {
+        visibleIds.delete(id);
         node.hidden = true;
         node.classList.remove("is-opening", "is-closing");
+        syncBodyClasses();
         place();
         onClose?.();
       };
@@ -236,6 +280,7 @@
       if (![...open.values()].some((e) => e.area === "right")) syncAreaBounds();
       open.delete(id);
       open.set(id, { area, close: closeCard, forceClose });
+      visibleIds.add(id);
       place();
       node.hidden = false;
       node.classList.remove("is-closing", "is-opening");
@@ -245,6 +290,7 @@
       // Ask any other open card in the SAME area to close before this one
       // takes it; other areas keep their card.
       document.dispatchEvent(new CustomEvent("fm-card-open", { detail: { id, area } }));
+      syncBodyClasses();
       syncInert();
       setExpanded("true");
       onOpen?.();
@@ -264,6 +310,7 @@
         return;
       }
       open.delete(id);
+      syncBodyClasses();
       syncInert();
       document.dispatchEvent(new CustomEvent("fm-card-close", { detail: { id, area } }));
       setExpanded("false");
@@ -306,5 +353,105 @@
     return { open: openCard, close: closeCard, destroy };
   };
 
-  window.FmCards = { create, reset };
+  // Lazy stubs keep cold load light: modal scripts download only when hovered,
+  // focused, or clicked, while SPA mount() calls stay strict no-ops until loaded.
+  if (!window.FmContactForm?.__loaded) {
+    window.FmContactForm = {
+      __loaded: false,
+      mount() {},
+      close() {},
+      open(trigger) {
+        return loadScript("contact-form.js")
+          .then(() => { if (window.FmContactForm?.__loaded) return window.FmContactForm.open(trigger); })
+          .catch(() => {});
+      },
+      send(payload) {
+        return loadScript("contact-form.js").then(() => window.FmContactForm.send(payload));
+      },
+    };
+  }
+  if (!window.FmResume?.__loaded) {
+    window.FmResume = {
+      __loaded: false,
+      mount() {},
+      close() {},
+      open(trigger) {
+        return loadScript("resume.js")
+          .then(() => { if (window.FmResume?.__loaded) return window.FmResume.open(trigger); })
+          .catch(() => {});
+      },
+    };
+  }
+  if (!window.FmResumeView?.__loaded) {
+    window.FmResumeView = {
+      __loaded: false,
+      mount() {},
+      close() {},
+      fileFor: (slug) => `resumes/daksh-shrivastav-${slug}.html`,
+      pdfFor: (slug) => `resumes/daksh-shrivastav-${slug}.pdf`,
+      prefetch(slug) {
+        if (!canPrefetch()) return;
+        loadScript("resume-view.js")
+          .then(() => { if (window.FmResumeView?.__loaded) window.FmResumeView.prefetch(slug); })
+          .catch(() => {});
+      },
+      open(variant, trigger) {
+        return loadScript("resume-view.js")
+          .then(() => { if (window.FmResumeView?.__loaded) return window.FmResumeView.open(variant, trigger); })
+          .catch(() => {});
+      },
+    };
+  }
+
+  const preloadForTarget = (target) => {
+    if (!canPrefetch() || !target?.closest) return;
+    if (!window.FmContactForm?.__loaded && target.closest('[data-fm-app-open="contact-form"], [data-fm-contact-link]')) {
+      loadScript("contact-form.js").catch(() => {});
+    }
+    if (!window.FmResume?.__loaded && target.closest("[data-fm-resume-open]")) {
+      loadScript("resume.js").catch(() => {});
+    }
+  };
+  document.addEventListener("pointerover", (event) => preloadForTarget(event.target), { passive: true });
+  document.addEventListener("focusin", (event) => preloadForTarget(event.target));
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!target?.closest) return;
+    if (!window.FmContactForm?.__loaded) {
+      const btn = target.closest('[data-fm-app-open="contact-form"]');
+      if (btn) { window.FmContactForm.open(btn); return; }
+      const link = target.closest("[data-fm-contact-link]");
+      if (link) { event.preventDefault(); window.FmContactForm.open(link); return; }
+    }
+    if (!window.FmResume?.__loaded) {
+      const resumeTrigger = target.closest("[data-fm-resume-open]");
+      if (resumeTrigger) { event.preventDefault(); window.FmResume.open(resumeTrigger); }
+    }
+  });
+
+  // Lightweight 1-node placeholder shells keep aria-controls targets present
+  // on cold load and SPA swaps without downloading or hydrating modal scripts.
+  const ensureShells = () => {
+    const contactHost = document.querySelector("[data-fm-contact-host]");
+    if (contactHost && !contactHost.querySelector("#contact-form")) {
+      const form = document.createElement("form");
+      form.className = "fm-app-form";
+      form.id = "contact-form";
+      form.action = "#";
+      form.method = "post";
+      form.hidden = true;
+      contactHost.append(form);
+    }
+    const resumeHost = document.querySelector("[data-fm-resume-host]");
+    if (resumeHost && !resumeHost.querySelector("#resume-picker")) {
+      const picker = document.createElement("div");
+      picker.className = "fm-app-form fm-resume";
+      picker.id = "resume-picker";
+      picker.hidden = true;
+      resumeHost.append(picker);
+    }
+  };
+  ensureShells();
+
+  window.FmCards = { create, reset, loadScript, ensureShells };
 })();
